@@ -1,0 +1,165 @@
+import Foundation
+import SquiddyCore
+
+/// What the app tells the SDK when it initializes it: where its Squiddy is, with which key, and who the app is.
+///
+/// The options are only collected here: `Squiddy.initialize(_:)` checks them, and throws
+/// `SquiddyInitializationError.invalidOptions` with a message that says which option to fix. The app passes what the
+/// SDK cannot find out by itself; iOS gives the rest (the bundle id, the user's language), and the app may override it.
+///
+/// ```swift
+/// let options = SquiddyOptions(
+///     host: "https://squiddy.example.com", apiKey: apiKey, appId: "my-app",
+///     appVersion: "2026.11.17", appMode: "release")
+/// ```
+public struct SquiddyOptions {
+    /// The base URL of the app's Squiddy server, such as `https://squiddy.example.com`: absolute, `http` or `https`,
+    /// without credentials, query or fragment; a path prefix is allowed for a server behind a proxy.
+    public var host: String
+
+    /// The data-plane key of the Squiddy environment to read. It travels only in a request header: it never appears
+    /// in a URL, in a log line or on disk. A key in an app is not a secret from whoever holds the app: it lets them
+    /// read the configurations of that one environment, nothing else.
+    public var apiKey: String
+
+    /// The id of the app, as its configuration is published in Squiddy.
+    public var appId: String
+
+    /// The version of the running app, in the form `YYYY.MM.DD` (such as `2026.11.17`), which Squiddy compares as a
+    /// number to pick the rules that apply.
+    public var appVersion: String
+
+    /// The mode the app runs in, as the configuration names it, such as `release` or `debug`.
+    public var appMode: String
+
+    /// The custom parameters the rules of a configuration target, sent as they are, in this order.
+    public var customParams: [String]
+
+    /// The app's identifier, overriding the main bundle's; `nil` keeps the main bundle's.
+    public var bundleId: String?
+
+    /// The language to ask the texts in, sent as it is; `nil` asks in the primary language of the user's first
+    /// preferred language (`it` for `it-IT`), which the SDK follows while the app runs. `Squiddy.setLanguage(_:)`
+    /// changes it later.
+    public var language: String?
+
+    /// The stable, opaque id a percentage rollout buckets this client on, in place of the id the SDK generates for the
+    /// installation; `nil` keeps the generated one. It is sent exactly as given, so it must never change for the same
+    /// user or installation, and should carry no personal data.
+    public var entityId: String?
+
+    /// The longest one call to Squiddy may take, in seconds, from connecting to the last byte: at least one
+    /// millisecond. Squiddy is told the same limit. The app never waits for a call, so it only bounds how long a
+    /// failing attempt holds the updates before the next one.
+    public var timeout: TimeInterval
+
+    /// How often the SDK checks the configuration with Squiddy while the app is in the foreground, in seconds: at
+    /// least `minimumRefreshInterval`. It also checks at launch and whenever the app comes back to the foreground, and
+    /// never in the background. A check is a conditional call: an unchanged configuration costs a `not_modified`
+    /// answer. **Every installation of the app calls with the same key, and Squiddy limits the calls of a key per
+    /// minute:** 1,200 on the Free plan, 6,000 on Pro, 24,000 on Enterprise. An installation in the foreground makes
+    /// one call per interval, so at the default of 5 minutes those limits hold about 6,000 / 30,000 / 120,000
+    /// installations in the foreground at the same time, and at the minimum of 30 seconds about 600 / 3,000 / 12,000;
+    /// the checks at launch and on return to the foreground come on top. Call `refresh()` to check at once.
+    public var refreshInterval: TimeInterval
+
+    /// The longest wait between a notification of Squiddy passed to `Squiddy.handlePush(_:)` and the check it asks for,
+    /// in seconds: the SDK waits a random time between zero and this. Squiddy notifies every installation of the app at
+    /// the same moment, and they all call with one key: the wait spreads their calls, so with the default minute a key
+    /// holds about as many notified installations as its plan's calls a minute (1,200 on Free, 6,000 on Pro, 24,000 on
+    /// Enterprise). Zero checks at once, for an app with few installations. Finite and not negative.
+    public var pushRefreshJitter: TimeInterval
+
+    /// Receives the SDK's log; `nil` logs nothing.
+    public var logger: SquiddyLogger?
+
+    /// The timeout of a call when the app sets none: 10 seconds.
+    public static var defaultTimeout: TimeInterval { Squiddy.companion.__defaultTimeout }
+
+    /// The refresh interval when the app sets none: 5 minutes. It bounds how long a change published in Squiddy, such
+    /// as a maintenance stop, takes to reach an app in use, while keeping the calls of all the app's installations,
+    /// which share one key and its rate limit, at one per installation in the foreground every 5 minutes.
+    public static var defaultRefreshInterval: TimeInterval { Squiddy.companion.__defaultRefreshInterval }
+
+    /// The shortest refresh interval the SDK accepts: 30 seconds, at which Squiddy's plans hold about 600 (Free),
+    /// 3,000 (Pro) and 12,000 (Enterprise) installations in the foreground at the same time on one key.
+    public static var minimumRefreshInterval: TimeInterval { Squiddy.companion.__minimumRefreshInterval }
+
+    /// The push refresh jitter when the app sets none: 60 seconds, over which the checks of the installations that
+    /// Squiddy notified at once spread evenly.
+    public static var defaultPushRefreshJitter: TimeInterval { Squiddy.companion.__defaultPushRefreshJitter }
+
+    /// Collects the options. Only the first five have no default; the others are named when they are needed.
+    ///
+    /// - Parameters:
+    ///   - host: the base URL of the app's Squiddy server.
+    ///   - apiKey: the data-plane key of the Squiddy environment to read.
+    ///   - appId: the id of the app.
+    ///   - appVersion: the version of the running app, `YYYY.MM.DD`.
+    ///   - appMode: the mode the app runs in.
+    ///   - customParams: the custom parameters; none by default.
+    ///   - bundleId: the app's identifier; the main bundle's by default.
+    ///   - language: the language of the texts; the user's by default.
+    ///   - entityId: the id a rollout buckets this client on; the installation's by default.
+    ///   - timeout: the longest one call may take, in seconds; `defaultTimeout` by default.
+    ///   - refreshInterval: how often the configuration is checked in the foreground, in seconds;
+    ///     `defaultRefreshInterval` by default.
+    ///   - pushRefreshJitter: the longest random wait before the check a notification of Squiddy asks for, in seconds;
+    ///     `defaultPushRefreshJitter` by default.
+    ///   - logger: receives the SDK's log; none by default.
+    public init(
+        host: String,
+        apiKey: String,
+        appId: String,
+        appVersion: String,
+        appMode: String,
+        customParams: [String] = [],
+        bundleId: String? = nil,
+        language: String? = nil,
+        entityId: String? = nil,
+        timeout: TimeInterval = SquiddyOptions.defaultTimeout,
+        refreshInterval: TimeInterval = SquiddyOptions.defaultRefreshInterval,
+        pushRefreshJitter: TimeInterval = SquiddyOptions.defaultPushRefreshJitter,
+        logger: SquiddyLogger? = nil
+    ) {
+        self.host = host
+        self.apiKey = apiKey
+        self.appId = appId
+        self.appVersion = appVersion
+        self.appMode = appMode
+        self.customParams = customParams
+        self.bundleId = bundleId
+        self.language = language
+        self.entityId = entityId
+        self.timeout = timeout
+        self.refreshInterval = refreshInterval
+        self.pushRefreshJitter = pushRefreshJitter
+        self.logger = logger
+    }
+}
+
+/// Receives one line of the SDK's log, for the app to route to its own logging (`os_log`, `Logger`, …): how much it
+/// matters, what happened, in English and without the API key, and the failure behind it, when there is one.
+///
+/// It is called from the SDK's own threads, so it must be safe to call from any thread, and return quickly.
+public typealias SquiddyLogger = (_ level: SquiddyLogLevel, _ message: String, _ cause: Error?) -> Void
+
+/// How much a line of the SDK's log matters.
+///
+/// A closed set: a `switch` over it can name every case without a `default`, and from 1.0.0 a new case comes only in a
+/// new major version (docs/COMPATIBILITY.md, «Closed sets»).
+public enum SquiddyLogLevel: String, CaseIterable {
+    /// The description of each call to Squiddy: the request line and headers, then the response status and headers.
+    /// The API key is always replaced by a placeholder. A line per header, so meant for development only.
+    case debug
+
+    /// A problem the SDK recovered from, which the app may want to know about: a stored configuration it could not
+    /// read or save, an installation id it had to replace, the updates stopped by an unexpected failure.
+    case warning
+
+    /// The level the Kotlin code names. It names each of its levels with the raw value of one of these, so the
+    /// fallback to `warning`, the level of every line that is not a call's description, is never taken.
+    init(kotlinName: String) {
+        self = SquiddyLogLevel(rawValue: kotlinName) ?? .warning
+    }
+}
