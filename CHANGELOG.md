@@ -10,6 +10,35 @@ API lands together with its dump (`squiddy/api`, `swift/api`), and its entry say
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-20
+
+### Added
+
+- **On npm, for the browser.** Web apps add `npm install @squiddy-cloud/sdk` and
+  `import { initialize } from "@squiddy-cloud/sdk"`: the SDK compiled with Kotlin/JS to a library of ES modules, with
+  TypeScript declarations, for a bundler (Vite, webpack, esbuild) or a `<script type="module">`. Its one dependency is
+  `ws` from 8.21.3, a dependency of Ktor that the browser never loads but that a bundler resolves. Node.js is not a
+  supported runtime.
+- **The browser target.** A `js` target and a facade for JavaScript and TypeScript, `cloud.squiddy.sdk.web`:
+  `initialize(options)` takes a plain object and returns a `Squiddy` with `config`, `gate` and `strings` (the same
+  object while they do not change), `string(key, fallback?)`, the listeners `onConfig`, `onGate` and `onStrings` (each
+  returns the function that stops it), `settled()` (a `Promise` of the first state that is not `pending`),
+  `setLanguage`, `refresh` and `close`. The states, gates and errors have a `kind` string, a closed set like their
+  Kotlin classes. In a page the SDK calls Squiddy with `fetch`, through the data plane's CORS, names itself in
+  `X-User-Agent`, sends `app_type` `web`, keeps its archive and installation id in `localStorage` (in memory where the
+  browser refuses it), checks while the page is visible (`document.visibilityState`) and follows
+  `navigator.language`. Its TypeScript declarations are dumped in `squiddy/api/js/squiddy.d.mts`. There is no push
+  update in a page: a page cannot subscribe to a topic of Firebase Cloud Messaging, and it checks whenever it becomes
+  visible.
+- **Kotlin/JS on Maven Central.** `cloud.squiddy:squiddy-js`, the klib of the `js` target: a Kotlin Multiplatform
+  project with a `js` target takes it through `cloud.squiddy:squiddy:0.2.0`, and calls
+  `Squiddy.initialize(SquiddyOptions(...))`, as on the other platforms.
+
+### Changed
+
+- **The POM** names the SDK's guide, `https://docs.squiddy.cloud/sdk/`, as the project's page, and the developer
+  Squiddy with `contact@squiddy.cloud` and `https://squiddy.cloud`. The API of Android, the JVM and iOS does not change.
+
 ## [0.1.0] - 2026-11-19
 
 The first version of the SDK: everything below is new.
@@ -19,6 +48,9 @@ The first version of the SDK: everything below is new.
 - **On Maven Central.** Android and JVM projects add `implementation("cloud.squiddy:squiddy:0.1.0")`, and Gradle picks
   the artifact of the platform (`squiddy-android`, `squiddy-jvm`, and the iOS klibs for a Kotlin Multiplatform app).
   Every artifact comes with its sources and its API reference, and is signed.
+- **As a Swift package.** iOS apps add `https://github.com/squiddy-cloud/squiddy-swift` at `0.1.0` with Swift Package
+  Manager, and import `Squiddy`: the Swift layer and, as a binary target, the release's `SquiddyCore.xcframework`,
+  checked against its checksum.
 - **One SDK for Android, the JVM and iOS.** A Kotlin Multiplatform library under the Apache License 2.0, for Android
   API 24 and later (compiled against API 37, which OkHttp 5.5 requires of the apps too), Java 17 and later, and iOS 15
   and later on devices and on the simulators of Apple silicon and Intel Macs.
@@ -121,4 +153,5 @@ The first version of the SDK: everything below is new.
   here that names the member, and a PATCH never does. Golden tests, in Kotlin and in Swift, list the members and fail
   on any change of them, so none goes out unannounced.
 
+[0.2.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.2.0
 [0.1.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.1.0
