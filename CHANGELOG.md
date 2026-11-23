@@ -10,6 +10,51 @@ API lands together with its dump (`squiddy/api`, `swift/api`), and its entry say
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-23
+
+### Changed
+
+- **Breaking: the configuration decides the periodic check, and by default there is none.** While the app stays in the
+  foreground, the SDK now checks at intervals only when the API block Squiddy serves to the app has a `refreshInterval`
+  (from 30 to 86,400 seconds; `0` turns it off), which Squiddy sends as `server_api.refresh_interval_seconds`, a field
+  added to the contract `squiddy.v1`. Without the field, the case of every configuration written before it and of a
+  Squiddy that predates it, there is no periodic check, where 0.2.0 checked every 5 minutes. The checks at
+  start-up, on a return to the foreground, on a push update (`handlePush`) and on `refresh()` stay as they were, on
+  every platform. The frequency is kept with the stored configuration, so it holds after a restart and after a
+  `not_modified` answer; a configuration received with another frequency reschedules the next check. The SDK reads a
+  value under 30 seconds as 30 and a negative one as 0, which Squiddy never sends. **What to do:** an app that relied
+  on the periodic check, and receives no push updates, asks whoever manages its configuration for a `refreshInterval`
+  in its API block (for example `300`, 5 minutes, on the `web` block); otherwise it sees a new configuration at its
+  next start or return to the foreground. Every installation in the foreground calls once per interval with the
+  key, against the calls a minute of the key's plan: the README («The periodic check») has the count. On the JVM,
+  which has no foreground to return to, an app without the field checks only at start-up, on `refresh()`, on
+  `handlePush` and on a change of language.
+
+### Removed
+
+- **Breaking: `refreshInterval` is no longer an option**, since the configuration decides the periodic check (see
+  `Changed`). Gone from the API, with their dumps (`squiddy/api`, `swift/api`):
+  - Kotlin: the `refreshInterval` parameter and property of `SquiddyOptions`, and the constants
+    `SquiddyOptions.DEFAULT_REFRESH_INTERVAL` and `SquiddyOptions.MINIMUM_REFRESH_INTERVAL`;
+  - Java: `SquiddyOptionsBuilder.refreshInterval(java.time.Duration)`;
+  - Swift: `SquiddyOptions.refreshInterval`, the `refreshInterval:` argument of its initializer, and
+    `SquiddyOptions.defaultRefreshInterval` and `SquiddyOptions.minimumRefreshInterval`; in the framework `SquiddyCore`,
+    the argument `refreshIntervalSeconds:` of the refined initializer and the properties `defaultRefreshInterval` and
+    `minimumRefreshInterval`, which only the Swift layer uses;
+  - JavaScript and TypeScript: the member `refreshIntervalMillis` of the options of `initialize`. TypeScript refuses
+    it; a page in JavaScript that still passes it is not refused, and the member is ignored.
+
+  **What to do:** delete the option where the app sets it; the code does not compile with it (Kotlin, Java, Swift,
+  TypeScript). Nothing else of the API changes.
+
+### Fixed
+
+- **No file operation starts after `close()`.** An instance closed while its I/O thread was reading the stored
+  configuration still saved the installation id afterwards, and one closed as Squiddy's answer arrived still wrote that
+  answer to the device: after `close()` had returned, even in a directory the app had removed meanwhile, which the write
+  created again. Now nothing starts on the disk once `close()` has returned, on every platform. `close()` still returns
+  at once, so a read or a write that was already running ends just after it.
+
 ## [0.2.0] - 2026-11-20
 
 ### Added
@@ -153,5 +198,6 @@ The first version of the SDK: everything below is new.
   here that names the member, and a PATCH never does. Golden tests, in Kotlin and in Swift, list the members and fail
   on any change of them, so none goes out unannounced.
 
+[0.3.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.3.0
 [0.2.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.2.0
 [0.1.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.1.0

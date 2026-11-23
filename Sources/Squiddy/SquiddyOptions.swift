@@ -7,6 +7,10 @@ import SquiddyCore
 /// `SquiddyInitializationError.invalidOptions` with a message that says which option to fix. The app passes what the
 /// SDK cannot find out by itself; iOS gives the rest (the bundle id, the user's language), and the app may override it.
 ///
+/// How often the SDK checks the configuration while the app is in the foreground is not an option: the configuration
+/// decides it, with the `refreshInterval` of its API block, and without one there is no periodic check, only the ones
+/// at launch, on return to the foreground and on a notification of Squiddy.
+///
 /// ```swift
 /// let options = SquiddyOptions(
 ///     host: "https://squiddy.example.com", apiKey: apiKey, appId: "my-app",
@@ -53,16 +57,6 @@ public struct SquiddyOptions {
     /// failing attempt holds the updates before the next one.
     public var timeout: TimeInterval
 
-    /// How often the SDK checks the configuration with Squiddy while the app is in the foreground, in seconds: at
-    /// least `minimumRefreshInterval`. It also checks at launch and whenever the app comes back to the foreground, and
-    /// never in the background. A check is a conditional call: an unchanged configuration costs a `not_modified`
-    /// answer. **Every installation of the app calls with the same key, and Squiddy limits the calls of a key per
-    /// minute:** 1,200 on the Free plan, 6,000 on Pro, 24,000 on Enterprise. An installation in the foreground makes
-    /// one call per interval, so at the default of 5 minutes those limits hold about 6,000 / 30,000 / 120,000
-    /// installations in the foreground at the same time, and at the minimum of 30 seconds about 600 / 3,000 / 12,000;
-    /// the checks at launch and on return to the foreground come on top. Call `refresh()` to check at once.
-    public var refreshInterval: TimeInterval
-
     /// The longest wait between a notification of Squiddy passed to `Squiddy.handlePush(_:)` and the check it asks for,
     /// in seconds: the SDK waits a random time between zero and this. Squiddy notifies every installation of the app at
     /// the same moment, and they all call with one key: the wait spreads their calls, so with the default minute a key
@@ -75,15 +69,6 @@ public struct SquiddyOptions {
 
     /// The timeout of a call when the app sets none: 10 seconds.
     public static var defaultTimeout: TimeInterval { Squiddy.companion.__defaultTimeout }
-
-    /// The refresh interval when the app sets none: 5 minutes. It bounds how long a change published in Squiddy, such
-    /// as a maintenance stop, takes to reach an app in use, while keeping the calls of all the app's installations,
-    /// which share one key and its rate limit, at one per installation in the foreground every 5 minutes.
-    public static var defaultRefreshInterval: TimeInterval { Squiddy.companion.__defaultRefreshInterval }
-
-    /// The shortest refresh interval the SDK accepts: 30 seconds, at which Squiddy's plans hold about 600 (Free),
-    /// 3,000 (Pro) and 12,000 (Enterprise) installations in the foreground at the same time on one key.
-    public static var minimumRefreshInterval: TimeInterval { Squiddy.companion.__minimumRefreshInterval }
 
     /// The push refresh jitter when the app sets none: 60 seconds, over which the checks of the installations that
     /// Squiddy notified at once spread evenly.
@@ -102,8 +87,6 @@ public struct SquiddyOptions {
     ///   - language: the language of the texts; the user's by default.
     ///   - entityId: the id a rollout buckets this client on; the installation's by default.
     ///   - timeout: the longest one call may take, in seconds; `defaultTimeout` by default.
-    ///   - refreshInterval: how often the configuration is checked in the foreground, in seconds;
-    ///     `defaultRefreshInterval` by default.
     ///   - pushRefreshJitter: the longest random wait before the check a notification of Squiddy asks for, in seconds;
     ///     `defaultPushRefreshJitter` by default.
     ///   - logger: receives the SDK's log; none by default.
@@ -118,7 +101,6 @@ public struct SquiddyOptions {
         language: String? = nil,
         entityId: String? = nil,
         timeout: TimeInterval = SquiddyOptions.defaultTimeout,
-        refreshInterval: TimeInterval = SquiddyOptions.defaultRefreshInterval,
         pushRefreshJitter: TimeInterval = SquiddyOptions.defaultPushRefreshJitter,
         logger: SquiddyLogger? = nil
     ) {
@@ -132,7 +114,6 @@ public struct SquiddyOptions {
         self.language = language
         self.entityId = entityId
         self.timeout = timeout
-        self.refreshInterval = refreshInterval
         self.pushRefreshJitter = pushRefreshJitter
         self.logger = logger
     }

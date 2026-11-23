@@ -13,8 +13,9 @@ extension Squiddy {
     /// It returns at once and reads and writes no file on the calling thread: the SDK creates its directory, if
     /// needed, excludes it from the backups, reads the stored configuration and calls Squiddy in the background, and
     /// the outcome arrives in `config`, which is `SquiddyState.Pending` until the stored configuration is read. The
-    /// SDK checks the configuration while the app is in the foreground: at once, every `options.refreshInterval`, and
-    /// whenever the app comes back from the background; never in the background.
+    /// SDK checks the configuration while the app is in the foreground: at once, whenever the app comes back from the
+    /// background, and, if the configuration asks for it with the `refreshInterval` of its API block, once every that
+    /// many seconds; never in the background.
     ///
     /// - Parameter options: where the app's Squiddy is, with which key, and who the app is.
     /// - Returns: the running instance; the app calls `close()` when it no longer needs it.
@@ -34,7 +35,6 @@ extension Squiddy {
                 language: options.language,
                 entityId: options.entityId,
                 timeoutSeconds: options.timeout,
-                refreshIntervalSeconds: options.refreshInterval,
                 pushRefreshJitterSeconds: options.pushRefreshJitter,
                 logger: options.logger.map(kotlinLogger(of:))
             )
