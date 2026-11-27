@@ -10,6 +10,29 @@ API lands together with its dump (`squiddy/api`, `swift/api`), and its entry say
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-27
+
+### Changed
+
+- **Breaking: an empty string is a text, and `string(key)` returns it.** A change of behaviour from 0.1.0 to 0.3.0,
+  where the SDK skipped a translation that was `""` and fell back to the configuration's default language, then to the
+  app's `fallback` (or `null`), so that `string(key)` never returned an empty text. Now `""` is returned as it is,
+  with or without `fallback`, and only a key that the language does not have falls back, as before. Squiddy's
+  dashboard writes a cell of its translations grid left blank as `""` in that language, and Squiddy sends it as it is,
+  so a key left blank in a language stays blank in the app, as whoever manages the configuration chose. It holds for
+  every lookup, on every platform: `Squiddy.string`, with and without `fallback`, `Squiddy.strings`,
+  `RemoteConfiguration.strings` and `LocalizedStrings.string`, from Kotlin and Java, in Swift (`string(key:)` and
+  `string(key:fallback:)`) and in JavaScript (`string(key, fallback?)` and `strings`). No signature changes, and the
+  dumps (`squiddy/api`, `swift/api`) stay as they are. **What to do:** where the app should show a text, fill the cell
+  of that language in the dashboard; an app that wants a text of its own for an empty one checks for `""` itself.
+- **The texts of the gate may be empty, and arrive as Squiddy sends them.** Squiddy now sends a notice (`appUpdate`,
+  `inFoPoint`) whose row in the app's language is left blank with an empty title and message, and answers
+  `IncompleteConfiguration` (5001) only for a notice with no row in that language nor a `default` row. The SDK passes
+  the texts on as it always did, empty ones included, and `AppGate.UpdateRequired` and `AppGate.Maintenance` still
+  follow the notice's flag, not its texts: an app that shows the gate's message receives `""`, and shows a text of its
+  own or none. The documentation of `AppGate`, `AppUpdateNotice` and `InfoPointNotice` no longer says that Squiddy
+  always sends a message.
+
 ## [0.3.0] - 2026-11-23
 
 ### Changed
@@ -198,6 +221,7 @@ The first version of the SDK: everything below is new.
   here that names the member, and a PATCH never does. Golden tests, in Kotlin and in Swift, list the members and fail
   on any change of them, so none goes out unannounced.
 
+[0.4.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.4.0
 [0.3.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.3.0
 [0.2.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.2.0
 [0.1.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.1.0

@@ -1,6 +1,6 @@
 # Squiddy SDK for iOS
 
-The Swift package of the [Squiddy](https://squiddy.cloud) SDK, version 0.3.0. An iOS app reads its remote
+The Swift package of the [Squiddy](https://squiddy.cloud) SDK, version 0.4.0. An iOS app reads its remote
 configuration from Squiddy (settings, the update-required and maintenance gate, localized strings), keeps the last
 valid one for offline starts, and follows its changes. iOS 15 or later, Swift 5.9 or later.
 
@@ -11,7 +11,7 @@ In Xcode: **File › Add Package Dependencies…**, enter `https://github.com/sq
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/squiddy-cloud/squiddy-swift", from: "0.3.0"),
+    .package(url: "https://github.com/squiddy-cloud/squiddy-swift", from: "0.4.0"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: [.product(name: "Squiddy", package: "squiddy-swift")]),
@@ -46,10 +46,10 @@ let title = squiddy.string(key: "welcome_title", fallback: "Welcome")
 - `Sources/Squiddy`: the Swift layer, plain Swift with no dependency beyond Foundation and Combine.
 - `SquiddyCore.xcframework`: the SDK's Kotlin code, compiled as a dynamic framework with a slice for devices
   (`arm64`) and one for the simulators of Apple silicon and Intel Macs, with its debug symbols. It is the asset of
-  this version's [release](https://github.com/squiddy-cloud/squiddy-swift/releases/tag/0.3.0), and `Package.swift` names it
+  this version's [release](https://github.com/squiddy-cloud/squiddy-swift/releases/tag/0.4.0), and `Package.swift` names it
   by URL and by checksum.
 
-The same SDK, at the same version, is on Maven Central for Android and the JVM: `cloud.squiddy:squiddy:0.3.0`.
+The same SDK, at the same version, is on Maven Central for Android and the JVM: `cloud.squiddy:squiddy:0.4.0`.
 [CHANGELOG.md](CHANGELOG.md) lists the changes of every version.
 
 The release pipeline of the SDK writes this repository at every release, from the SDK's own repository: a change made
