@@ -10,6 +10,33 @@ API lands together with its dump (`squiddy/api`, `swift/api`), and its entry say
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-29
+
+### Added
+
+- **The React Native module**, `@squiddy-cloud/react-native` on npm, for Android and iOS, over the AAR and the Swift
+  package of this same release, whose logic it does not copy. Its TypeScript API is the npm package's (`initialize`,
+  `config`, `gate`, `strings`, `onConfig`, `onGate`, `onStrings`, `string`, `setLanguage`, `refresh`, `settled`,
+  `close`), plus `handlePush` and `pushTopic` for the push update; its calls are synchronous, as on the web. It is a
+  TurboModule, so it needs React Native's new architecture (0.88 or later). On iOS it installs with CocoaPods (`pod
+  install`, React Native's default and Expo's), from the podspec its npm package carries with the SDK's Swift layer and
+  XCFramework (nothing from the CocoaPods trunk), or with Swift Package Manager (`npx react-native spm`), over the Swift
+  package. On Android the app compiles against API 37 with Kotlin 2.4 (2.4.20 with Expo SDK 58). Every case of the
+  conformance kit passes through it on an emulator and on a simulator, with CocoaPods and with Swift Package Manager,
+  and in an Expo app on Android and iOS. The React Native sample (`samples/react-native`) shows it with the hooks and
+  the push update through `@react-native-firebase/messaging`, and the guide is
+  https://docs.squiddy.cloud/sdk/react-native.html. **What to do:** nothing, unless the app is a React Native app.
+- **The React hooks**, `@squiddy-cloud/react` on npm, the same on the web and in React Native: `SquiddyProvider` holds
+  the instance the app created with the npm package or with the React Native module, and `useSquiddyState`,
+  `useSquiddyConfig`, `useSquiddyGate`, `useSquiddyString` and `useSquiddy` follow its values. On the server, and while
+  React hydrates, they return the initial state (`pending`), so server rendering does not break. The package is the
+  JavaScript compiled from their TypeScript, with its declarations, and a client module (`'use client'`) for React
+  Server Components, so Next.js and Node.js take it as it is. React 18 or later is a peer dependency; the guide is
+  https://docs.squiddy.cloud/sdk/web.html. **What to do:** nothing; a React app may use them instead of its own
+  listeners.
+- **Every package of the SDK is at 0.6.0**, the two new npm packages included, which a release stages for approval
+  with the SDK's own npm package.
+
 ## [0.5.0] - 2026-11-29
 
 ### Added
@@ -244,6 +271,7 @@ The first version of the SDK: everything below is new.
   here that names the member, and a PATCH never does. Golden tests, in Kotlin and in Swift, list the members and fail
   on any change of them, so none goes out unannounced.
 
+[0.6.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.6.0
 [0.5.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.5.0
 [0.4.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.4.0
 [0.3.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.3.0
