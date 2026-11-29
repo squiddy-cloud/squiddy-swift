@@ -10,6 +10,29 @@ API lands together with its dump (`squiddy/api`, `swift/api`), and its entry say
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-29
+
+### Added
+
+- **`LocalizedStrings.toMap()`**: every string of a set of strings, by key, as `string(key)` reads it (the language of
+  the request first, then the default one, an empty string included). It is for a bridge that cannot call `string`
+  when the app reads a string, such as the platform channel of the Flutter plugin; an app keeps reading its strings
+  with `string`. Kotlin, Java and Swift (`toMap()`); the dumps `squiddy/api` and `swift/api` have it. **What to do:**
+  nothing.
+- **`strings.keys()` in JavaScript** (`LocalizedStrings` of the npm package): the key of every string of a set of
+  strings, in either language, an empty one included, each once; `string(key)` reads each of them. It is for a bridge
+  that hands its app every string at once, such as the Flutter plugin on the web; a page keeps reading its strings with
+  `string`. The dump `squiddy/api/js/squiddy.d.mts` has it. **What to do:** nothing.
+- **The Flutter plugin**, [`squiddy_flutter`](https://pub.dev/packages/squiddy_flutter) on pub.dev, for Android, iOS
+  and the web, over the AAR, the Swift package and, on the web, the npm package of this same release, whose logic it
+  does not copy: `flutter pub add squiddy_flutter`. Every case of the conformance kit passes through it on an emulator,
+  a simulator and in Chrome (but push, which the web does not have: there `handlePush` returns `false` and `pushTopic`
+  throws). On iOS it needs Swift Package Manager, which Flutter uses by default (CocoaPods is not supported); on the
+  web the app's `web/index.html` maps `@squiddy-cloud/sdk`, at the plugin's version, in an import map. The Flutter
+  sample (`samples/flutter`) shows it with the push update through `firebase_messaging`, and the guide is
+  https://docs.squiddy.cloud/sdk/flutter.html. Every package of the SDK, the plugin included, is at 0.5.0.
+  **What to do:** nothing, unless the app is a Flutter app.
+
 ## [0.4.0] - 2026-11-27
 
 ### Changed
@@ -221,6 +244,7 @@ The first version of the SDK: everything below is new.
   here that names the member, and a PATCH never does. Golden tests, in Kotlin and in Swift, list the members and fail
   on any change of them, so none goes out unannounced.
 
+[0.5.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.5.0
 [0.4.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.4.0
 [0.3.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.3.0
 [0.2.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.2.0
