@@ -10,6 +10,34 @@ API lands together with its dump (`squiddy/api`, `swift/api`), and its entry say
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-30
+
+### Added
+
+- **The npm package runs in Node.js** (22.3 or later), for a server that renders the pages of a web app or reads its
+  configuration in its backend: `@squiddy-cloud/sdk` finds out where it runs at `initialize`, and in Node.js keeps its
+  files in the new `storageDirectory` option (absolute or relative to the working directory, created by the first
+  write, the same files as on the JVM) or, without it, in the memory of the process. A process has no background, so
+  the SDK checks at once and then every `refreshInterval` of the configuration's API block; the language is the
+  `language` option or `setLanguage`, or else the process's default locale; `bundleId` is required, as on the JVM. The
+  requests declare the web app (`app_type` `web`). Every case of the conformance kit passes through the package in
+  Node.js, in a storage directory and in memory. In a page nothing changes, `storageDirectory` is not read, and a page
+  simulated in Node.js (jsdom) stays a page. Kotlin code compiled to JavaScript gets
+  `Squiddy.initialize(options, storageDirectory)`. Up to 0.6.0, `initialize` threw in Node.js
+  (`addEventListener is not a function`). **What to do:** nothing in a page; a Node.js server initializes the package
+  as a page does, with `bundleId` and, to keep the configuration across restarts, `storageDirectory`.
+- **Server rendering** (Next.js, Remix, any server that renders the pages of a web app): `serialize(squiddy)` gives the
+  configuration a server's instance holds as an opaque string for the page it renders (the configuration with its
+  fingerprints and the language it was asked in; no key, no installation id; `null` before the first configuration),
+  `restore(state)` reads from it, without an instance, the values a page starts from (`ready` from the cache, the gate,
+  the strings), the same on the server and in the browser, and the new option `initialState` starts the page's
+  instance from it: `ready` at once, from the call itself, with the configuration kept in its storage, and a first
+  check that sends the state's fingerprints, which an unchanged configuration answers with `not_modified`. A string
+  that `serialize` did not make is refused with an `Error`. The hooks of `@squiddy-cloud/react` take the snapshot in
+  the new `initial` prop of `SquiddyProvider`, so the server's markup is configured and the browser hydrates it. The
+  Next.js sample (`samples/nextjs`, App Router) shows it. **What to do:** nothing, unless the app renders on a server;
+  the Edge runtime of Next.js is not supported, its Node.js runtime is.
+
 ## [0.6.0] - 2026-11-29
 
 ### Added
@@ -271,6 +299,7 @@ The first version of the SDK: everything below is new.
   here that names the member, and a PATCH never does. Golden tests, in Kotlin and in Swift, list the members and fail
   on any change of them, so none goes out unannounced.
 
+[0.7.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.7.0
 [0.6.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.6.0
 [0.5.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.5.0
 [0.4.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.4.0
