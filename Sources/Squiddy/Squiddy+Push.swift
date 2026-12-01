@@ -3,14 +3,16 @@ import SquiddyCore
 
 extension Squiddy {
     /// Handles a remote notification the app received, as `application(_:didReceiveRemoteNotification:
-    /// fetchCompletionHandler:)` hands it over: when it is a notification of Squiddy (its key `squiddy` is `refresh`)
-    /// for this instance, checks the configuration with Squiddy after a random delay between zero and
+    /// fetchCompletionHandler:)` hands it over on iOS and tvOS, and `application(_:didReceiveRemoteNotification:)` of
+    /// `NSApplicationDelegate` on macOS: when it is a notification of Squiddy (its key `squiddy` is `refresh`) for
+    /// this instance, checks the configuration with Squiddy after a random delay between zero and
     /// `SquiddyOptions.pushRefreshJitter`, and returns `true`. Any other notification is left to the app: nothing
     /// happens and it returns `false`.
     ///
-    /// Squiddy sends a data-only message of Firebase Cloud Messaging to `pushTopic`, which reaches iOS with
-    /// `content-available`, so the app receives it in the background too. Only the entries whose key and value are
-    /// both strings are read, as Firebase delivers a message's data; `aps` and the other dictionaries are left out.
+    /// Squiddy sends a data-only message of Firebase Cloud Messaging to `pushTopic`, which reaches iOS, tvOS and macOS
+    /// through APNs with `content-available`, so an iOS app receives it in the background too, and a Mac app while it
+    /// runs. Only the entries whose key and value are both strings are read, as Firebase delivers a message's data;
+    /// `aps` and the other dictionaries are left out.
     ///
     /// The check follows the rules of the updates: never before a `Retry-After` or the backoff of a failure end, and
     /// never after `SquiddyError.Unauthenticated` until `refresh()` is called. Notifications received before the check

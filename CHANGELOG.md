@@ -10,6 +10,65 @@ API lands together with its dump (`squiddy/api`, `swift/api`), and its entry say
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-01
+
+### Added
+
+- **macOS** (12 or later, Apple silicon and Intel), for a Mac app in SwiftUI or AppKit and for Kotlin Multiplatform:
+  the Kotlin targets `macosArm64` and `macosX64` (`squiddy-macosarm64`, `squiddy-macosx64` on Maven Central), a
+  `macos-arm64_x86_64` slice in `SquiddyCore.xcframework`, and `.macOS(.v12)` in the Swift package, with the same API
+  as on iOS. The app is in the foreground while one of its windows is visible on the screen
+  (`NSApplicationDidChangeOcclusionStateNotification`): the SDK checks at once, on every return, and every
+  `refreshInterval` of the configuration while visible, never while hidden, minimized, covered or with the screen
+  locked. Its files are in `Library/Application Support/<bundle id>/squiddy`, the directory the JVM uses on macOS,
+  kept out of Time Machine; the bundle id is the main bundle's, or `bundleId`, which a program outside an app bundle
+  must give. The language is the user's first preferred language. The requests declare the desktop app
+  (`app_type` `desktop`), as on the JVM. A notification of Squiddy, which reaches a running Mac app through APNs from
+  Firebase Cloud Messaging, goes to `handlePush` from `application(_:didReceiveRemoteNotification:)`. **What to do:**
+  nothing on the other platforms; a Mac app adds the Swift package, or a Kotlin Multiplatform project the macOS
+  targets, once the release that has them is out. Kotlin 2.4 deprecates `macosX64`, which the SDK keeps as long as
+  Kotlin has it. The guide is https://docs.squiddy.cloud/sdk/macos.html.
+- **tvOS** (15 or later), for an Apple TV app and for Kotlin Multiplatform: the Kotlin targets `tvosArm64`,
+  `tvosSimulatorArm64` and `tvosX64` (`squiddy-tvosarm64`, `squiddy-tvossimulatorarm64`, `squiddy-tvosx64` on Maven
+  Central), the `tvos-arm64` and `tvos-arm64_x86_64-simulator` slices in `SquiddyCore.xcframework`, and `.tvOS(.v15)`
+  in the Swift package, with the same API as on iOS. The foreground follows the same notifications of `UIApplication`
+  as on iOS. Its files are in `Library/Caches/squiddy`, the one directory a tvOS app may write to, which tvOS may purge
+  while the app is not running: after a purge the app starts as a new installation, with a new installation id, so an
+  app that needs a stable rollout placement passes its own `entityId`. The requests declare the tvOS app (`app_type`
+  `tvos`): a configuration serves it from blocks with `tvos` or `all`. A notification of Squiddy reaches it through
+  APNs from Firebase Cloud Messaging, which supports tvOS, and goes to `handlePush` from
+  `application(_:didReceiveRemoteNotification:fetchCompletionHandler:)`. **What to do:** nothing on the other
+  platforms; an Apple TV app adds the Swift package, or a Kotlin Multiplatform project the tvOS targets, once the
+  release that has them is out, and its configurations get a `tvos` block. Kotlin 2.4 deprecates `tvosX64`, which the
+  SDK keeps as long as Kotlin has it. **watchOS** is not supported: Wire's runtime, which the SDK needs, publishes no
+  watchOS variant. **visionOS** has no Kotlin/Native target: an Apple Vision Pro app uses the Swift package as an iPad
+  app (Designed for iPad). The guide is https://docs.squiddy.cloud/sdk/tvos-visionos-watchos.html, and Squiddy's guide
+  to the configuration format names `tvos` among the app types.
+- **Linux and Windows, natively**, for a program without a JVM written in Kotlin Multiplatform: the Kotlin targets
+  `linuxX64`, `linuxArm64` and `mingwX64` (`squiddy-linuxx64`, `squiddy-linuxarm64`, `squiddy-mingwx64` on Maven
+  Central), with `Squiddy.initialize(options, storageDirectory = null)` as on the JVM. The files are where the JVM
+  keeps them on the same system, so the JVM and the native build of one application share them: the chosen directory,
+  or `<bundle id>/squiddy` in `$XDG_DATA_HOME` (or `~/.local/share`) on Linux and in `%LOCALAPPDATA%` on Windows; the
+  bundle id is required. The language is the locale of the environment on Linux (`LC_ALL`, `LC_MESSAGES`, `LANG`) and
+  the user's display language on Windows, read again at every check. A native program has no background: the SDK
+  checks at once and every `refreshInterval` of the configuration. The requests declare the desktop app (`app_type`
+  `desktop`). The calls go through libcurl on Linux, linked into the program with OpenSSL, which trusts the system's
+  certification authorities on Debian, Ubuntu, Fedora, Red Hat and openSUSE (or the file `SSL_CERT_FILE` names), and
+  through WinHttp on Windows. The Linux targets need glibc, as every Kotlin/Native program does. A Linux program needs `libz.so.1` and `libcrypt.so.1` from the system (on
+  Fedora, `libxcrypt-compat`). **What to do:** nothing on the other platforms; a Kotlin Multiplatform project adds the
+  targets once the release that has them is out. The guide, for every Kotlin Multiplatform target, is
+  https://docs.squiddy.cloud/sdk/kotlin-multiplatform.html.
+- **Kotlin/Wasm**, for a web app written in Kotlin and compiled to WebAssembly (Compose for Web): the Kotlin target
+  `wasmJs` (`squiddy-wasm-js` on Maven Central), with `Squiddy.initialize(options)` as on the other platforms. It is
+  the browser's SDK of Kotlin/JS, with the same code: the files in the page's `localStorage` (in memory where the
+  browser refuses it), the foreground from the page's visibility, the user's language from `navigator.language`, the
+  host name as the bundle id, the browser's `fetch`, and `app_type` `web`. It needs a browser that runs Kotlin/Wasm
+  (WebAssembly GC: Chrome 119, Firefox 120, Safari 18.2). The npm package `@squiddy-cloud/sdk` stays Kotlin/JS and does
+  not change. **What to do:** nothing on the other platforms; a Kotlin/Wasm project adds the target once the release
+  that has it is out. The guide is https://docs.squiddy.cloud/sdk/kotlin-multiplatform.html.
+- **Every package of the SDK is at 0.8.0**: the Flutter plugin, the React Native module and the React hooks are over
+  the SDK 0.8.0, with no change of their API; the React Native module's pod still carries the iOS slices only.
+
 ## [0.7.0] - 2026-11-30
 
 ### Added
@@ -299,6 +358,7 @@ The first version of the SDK: everything below is new.
   here that names the member, and a PATCH never does. Golden tests, in Kotlin and in Swift, list the members and fail
   on any change of them, so none goes out unannounced.
 
+[0.8.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.8.0
 [0.7.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.7.0
 [0.6.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.6.0
 [0.5.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.5.0

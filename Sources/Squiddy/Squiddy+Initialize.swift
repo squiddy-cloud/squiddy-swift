@@ -6,22 +6,26 @@ extension Squiddy {
     ///
     /// Call it once per app and Squiddy environment, for example at launch, and keep the instance. The SDK reads the
     /// identifier of the main bundle as the bundle id (unless `options.bundleId` overrides it) and the first of the
-    /// user's preferred languages (unless the app chooses one), which it reads again when iOS posts
-    /// `NSCurrentLocaleDidChangeNotification` and before every call, and keeps its files in
-    /// `Library/Application Support/squiddy`, which it excludes from the device's backups.
+    /// user's preferred languages (unless the app chooses one), which it reads again when the system posts
+    /// `NSCurrentLocaleDidChangeNotification` and before every call. It keeps its files in Application Support, which
+    /// it excludes from the backups: in `Library/Application Support/squiddy` on iOS, and in
+    /// `Library/Application Support/<bundle id>/squiddy` on macOS, out of Time Machine. On tvOS, whose apps may write
+    /// only to Caches, in `Library/Caches/squiddy`, which tvOS may purge while the app is not running.
     ///
     /// It returns at once and reads and writes no file on the calling thread: the SDK creates its directory, if
     /// needed, excludes it from the backups, reads the stored configuration and calls Squiddy in the background, and
     /// the outcome arrives in `config`, which is `SquiddyState.Pending` until the stored configuration is read. The
     /// SDK checks the configuration while the app is in the foreground: at once, whenever the app comes back from the
     /// background, and, if the configuration asks for it with the `refreshInterval` of its API block, once every that
-    /// many seconds; never in the background.
+    /// many seconds; never in the background. On macOS the app is in the foreground while one of its windows is visible
+    /// on the screen.
     ///
     /// - Parameter options: where the app's Squiddy is, with which key, and who the app is.
     /// - Returns: the running instance; the app calls `close()` when it no longer needs it.
     /// - Throws: `SquiddyInitializationError.invalidOptions` when an option is not valid, with a message that names
     ///   it and says what is expected (it never quotes the key); `SquiddyInitializationError.storageUnavailable`
-    ///   when iOS states no Application Support directory for the app, which it always does.
+    ///   when the system states no directory for the SDK's files (Application Support, Caches on tvOS), which it
+    ///   always does.
     public static func initialize(_ options: SquiddyOptions) throws -> Squiddy {
         do {
             return try companion.__initializeHost(
@@ -53,7 +57,8 @@ public enum SquiddyInitializationError: Error, LocalizedError, Equatable {
     /// or a host with a secret in it.
     case invalidOptions(message: String)
 
-    /// iOS states no Application Support directory for the app, where the SDK keeps its files. iOS always states one.
+    /// The system states no directory for the app where the SDK keeps its files: Application Support, or Caches on
+    /// tvOS. Every Apple platform always states one.
     case storageUnavailable(message: String)
 
     /// The message of the error, for a log or for a developer.

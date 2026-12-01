@@ -5,7 +5,8 @@ import SquiddyCore
 ///
 /// The options are only collected here: `Squiddy.initialize(_:)` checks them, and throws
 /// `SquiddyInitializationError.invalidOptions` with a message that says which option to fix. The app passes what the
-/// SDK cannot find out by itself; iOS gives the rest (the bundle id, the user's language), and the app may override it.
+/// SDK cannot find out by itself; the system gives the rest (the bundle id, the user's language), and the app may
+/// override it.
 ///
 /// How often the SDK checks the configuration while the app is in the foreground is not an option: the configuration
 /// decides it, with the `refreshInterval` of its API block, and without one there is no periodic check, only the ones
