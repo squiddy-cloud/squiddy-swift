@@ -10,6 +10,41 @@ API lands together with its dump (`squiddy/api`, `swift/api`), and its entry say
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-01
+
+### Added
+
+- **The C library** (US 22.6.1), carried by the .NET package: the core as a shared library with a C API,
+  `squiddy/api/c/squiddy.h`, for macOS (`libsquiddy.dylib`, Apple silicon and Intel), Linux (`libsquiddy.so`, x64
+  and arm64, glibc) and Windows (`libsquiddy.dll`, x64), which the .NET package wraps. The options, the
+  notification data and the values are JSON with the names of the conformance contract; callbacks with `user_data`,
+  run one at a time on a thread of the SDK; statuses and messages instead of exceptions; an ABI version to check at
+  load. The libraries export only the C API on macOS and Linux, where libcurl and OpenSSL stay private. **What to do:**
+  nothing: the .NET package carries it.
+- **The .NET package** `Squiddy` (US 22.6.2): the SDK for .NET 10 on Windows x64, Linux x64 and
+  arm64, and macOS arm64 and x64 (WinUI, WPF, Windows Forms, console, MAUI on Windows), over the C library, which it
+  carries in `runtimes/<runtime>/native/`. `SquiddyClient` has the common contract of the wrappers: `InitializeAsync`
+  with `SquiddyOptions` (the durations as `TimeSpan`) and, for the platform, a storage directory and the interface's
+  `SynchronizationContext` to receive the values on; the observables `Config`, `Gate` and `Strings` (a value now, a
+  `Changed` event, an `IObservable<T>`); `String`, `SetLanguageAsync`, `RefreshAsync`, `HandlePushAsync`, `PushTopic`,
+  `CloseAsync` and `Dispose`; `SquiddyInitializationException` and `SquiddyLanguageException` with the contract's
+  errors. Only `net10.0`: .NET 8 is out of support since 2026-11-10. **What to do:** nothing; a .NET app takes the
+  package from NuGet (below).
+- **The .NET package on Android and iOS** (US 22.6.3): `Squiddy` also targets `net10.0-android`
+  and `net10.0-ios`, and `net10.0-windows`, with the same API, for .NET MAUI apps and the other .NET apps of the two
+  systems. On iOS (15 or later) it calls the C library, compiled as a static library for the devices and the
+  simulators (`squiddy.xcframework`), which it links into the app; on Android (API 24 or later) it calls the SDK's
+  Android library through the C API's JNI form, with the Java libraries it uses from the NuGet bindings of .NET for
+  Android, which MAUI apps already have, and the others in the package. The SDK follows the app's foreground and keeps
+  its files as in a native app of each system. **What to do:** nothing; the same package from NuGet (below).
+- **The .NET package on NuGet** (US 22.6.5): `Squiddy` is published on nuget.org with the release, by the pipeline,
+  with the same version as every other package. A .NET app adds it with `dotnet add package Squiddy`. Its guide,
+  for the desktops and for .NET MAUI on Android and iOS, is https://docs.squiddy.cloud/sdk/dotnet.html, and the SDK's
+  repository has a .NET MAUI sample, `samples/maui`, with the screen of the other samples and the push update through
+  Firebase Cloud Messaging. **What to do:** nothing on the other platforms.
+- **Every package of the SDK is at 0.9.0**: the Flutter plugin, the React Native module and the React hooks are over
+  the SDK 0.9.0, with no change of their API.
+
 ## [0.8.0] - 2026-12-01
 
 ### Added
@@ -358,6 +393,7 @@ The first version of the SDK: everything below is new.
   here that names the member, and a PATCH never does. Golden tests, in Kotlin and in Swift, list the members and fail
   on any change of them, so none goes out unannounced.
 
+[0.9.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.9.0
 [0.8.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.8.0
 [0.7.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.7.0
 [0.6.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.6.0
