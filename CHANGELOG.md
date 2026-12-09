@@ -10,6 +10,229 @@ API lands together with its dump (`squiddy/api`, `swift/api`), and its entry say
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-08
+
+### Added
+
+- **The device in the registry of devices** (US 25.1.8): every check sends five more fields of the request,
+  for the registry that an administrator reads in the dashboard of the configuration. `squiddy_id` is the installation
+  id, always, also when the app gives its own `entityId` (the rollouts still bucket on `entity_id`); `sdk_version` is
+  the SDK's version; `external_id` and `custom_attributes` come from the new option `callbacks`; `push_token` comes from
+  `setPushToken`. A field the app does not give is left out. The SDK now reads and writes `installation.id` as it starts
+  also when the app gives an `entityId`. **What to do:** nothing; an app that wants its devices to carry its user
+  id and attributes implements `SquiddyCallbacks` (below).
+- **`SquiddyOptions.callbacks`**, an interface `SquiddyCallbacks` with three methods that all have a default, so a
+  Kotlin or Java class implements the ones it needs: `beforeCheck(): SquiddyDeviceData?`, called at the start of every
+  check, which waits for it at most one second (a throw, a longer wait or `null` sends the last values it returned that
+  the SDK could use, and the log says why); `onConfigurationReceived(configuration, notModified)` for every successful
+  answer, the full configuration also for `not_modified`; `onConfigurationApplied(configuration, outcomes)` after the
+  SDK applied it, when `config`, `gate` and `strings` hold it, with the outcomes of the commands of that check (see the
+  commands, below). They run on threads of the SDK, one at a time for each method, and a method that throws is logged.
+  The SDK leaves out an `externalId` over 256 characters and `customAttributes` that are not a valid JSON object
+  (`{"plan": pro}` and `{"n": 01}` are not), hold a NUL or an unpaired surrogate in a key or a string, or take more
+  than 32 KiB, with a line in the log, and never writes the values in it. The Java builder has `callbacks(...)`. The
+  Swift layer, the C library, the npm package and the wrappers have them too, in their own form (below).
+- **`Squiddy.squiddyId` and `Squiddy.setPushToken(token)`**: the id of the device in the registry, and the Firebase
+  Cloud Messaging token of the installation, which the SDK sends in the checks and keeps in `push.token` in its
+  directory for the next launch (`null` takes it back). `setPushToken` returns at once. `squiddyId` is read from memory
+  once `config` has left `Pending`, also in an app started in the background: the SDK reads the installation id right
+  after the stored configuration and before it serves it. Before that its first call finds the SDK's directory and
+  reads (or creates) `installation.id` on the calling thread, and may wait as long as the disk does: the one member
+  that can touch the disk, to read off the main thread.
+- **Swift: `squiddy.squiddyId`, `squiddy.setPushToken(_:)` and `SquiddyOptions.callbacks`** (US 25.1.8). `callbacks`
+  takes a `SquiddyCallbacks`, a struct of three optional closures: `beforeCheck: () throws -> SquiddyDeviceData?` (a
+  throw is logged and the check sends the last values), `onConfigurationReceived: (configuration, notModified)` and
+  `onConfigurationApplied: (configuration, outcomes)`, with the rules of the Kotlin callbacks. `SquiddyDeviceData` is
+  the Kotlin class, built as `SquiddyDeviceData(externalId:customAttributes:)`. `squiddyId` is a `String`, like the
+  Kotlin one, with the same first-call warning. The initializer of `SquiddyOptions` has three new parameters after
+  `logger`, each with a default: `callbacks`, `showsBlockDialog` (US 25.2.4) and `commandsEnabled` (US 25.3.5), so
+  Swift source compiles as it did. `swift/api/SquiddyCore.api` has the new declarations.
+- **C library: ABI 1.1**, with four functions: `squiddy_init_with_callbacks`, which is `squiddy_init` with the three
+  callbacks of the checks (`squiddy_before_check`, `squiddy_configuration_received`, `squiddy_configuration_applied`,
+  and one `user_data`); `squiddy_device_data_set`, the answer of `before_check` with the device's data as JSON;
+  `squiddy_squiddy_id`; and `squiddy_set_push_token`. The callbacks run on the thread of the instance's other callbacks,
+  one at a time; `before_check` waits for its turn behind a running callback and for at most one second, and a
+  program that gave no `before_check` is never waited for. The ABI minor
+  goes from 0 to 1 and no function changes: a program built against 1.0 runs on the new library, and one that calls the
+  new functions needs a library of 1.1 or higher (`squiddy_abi_version()`). The JNI form of the C API has the same four
+  functions. **What to do:** nothing.
+- **npm package: the option `callbacks`, `squiddyId()` and `setPushToken(token)`** (US 25.1.9), in
+  `squiddy/api/js/squiddy.d.mts`. `callbacks` is a plain object of three optional functions with the rules of the
+  Kotlin ones: `beforeCheck` returns a `SquiddyDeviceData`, `null`, or a promise of them, awaited one second at most;
+  `onConfigurationReceived(configuration, notModified)` and `onConfigurationApplied(configuration, outcomes)`. They run
+  in later tasks of the page's one thread. `squiddyId()` returns a promise of the id; `setPushToken(token?)` takes the
+  page's Firebase Cloud Messaging token. The web package still has no push topic and no `handlePush`. **What to do:**
+  nothing.
+- **The wrappers: `squiddyId`, `setPushToken` and the option `callbacks`** (US 25.1.9) in Flutter, React Native, React
+  and .NET, on every platform each runs on, the web included. An asynchronous `beforeCheck` (a `Future`, a `Promise`, a
+  `Task`) is awaited one second at most, one answer at a time, without holding the app's main thread; a later answer
+  is never used. `squiddyId` returns a `Future`, a `Promise` or a `Task`. Flutter on the web and React forward to the
+  npm package. Each wrapper's changelog has its form. **What to do:** nothing.
+- **The conformance kit: the cases of the device** (US 25.1.9): `device-data`, `device-data-timeout`,
+  `device-data-failure`, `push-token` and `notifications`, with the steps `setPushToken`, `expectSquiddyId` and
+  `expectCallbacks` and the scripted `callbacks` of `initialize`; the fake Squiddy logs the device's fields of every
+  request. Every runner runs them, the web ones too (without the push topic), and the React hooks have a runner of the
+  kit over the npm package.
+- **A device that a targeted rule blocks** (US 25.2.4): the answer of Squiddy can carry, for one device, a
+  block, settings and a debug flag that the rules of the configuration give it (`device` in the answer). A blocked
+  device has the new gate `AppGate.Blocked(title, message)` whatever else the configuration says: **a block wins over a
+  maintenance, and a maintenance over an update**. The texts are the rule's own: `null` when the rule gives none, empty
+  when it gives an empty one (the SDK keeps the two apart, in the gate, in the stored record, in the Swift layer, the
+  C library and the npm package), and the SDK has no text or translation of its own. The block survives a restart
+  without a network, and a check that unblocks the device gives the configuration's own gate back. The settings and
+  the debug flag of the rules replace the common ones in `RemoteConfiguration.serverApi`, key by key (the targeted
+  value wins, with its own declared type and action; the keys only the rules give come after the common ones). On
+  tvOS, macOS, the JVM, the web and the native programs the SDK shows no popup for a block (next entry): the app reads
+  it in `gate`. **What to do:** an app that matches `AppGate` member by member adds the case `Blocked` (see
+  `Changed`).
+- **A popup for a blocked device, on Android and iOS** (US 25.2.4): while the gate is `AppGate.Blocked` the SDK shows
+  a dialog with the rule's title and message, and nothing else (a text the rule leaves out is not shown, and the SDK
+  puts none of its own in its place): no button, and neither the back key, a touch outside nor a swipe closes it; it
+  goes away when the device is unblocked or the instance is closed. On Android it is the framework's `AlertDialog` on
+  every started Activity of the app (no AndroidX needed); the Activity the app passes as the `context` of `initialize`
+  counts as started, so an app whose first Activity is up before it initializes (a Flutter or React Native app) shows
+  the dialog at once, without restarting, and the SDK holds that Activity only until it stops or is destroyed (and not
+  at all with `showsBlockDialog` off); with another context, an Activity that is already started gets the dialog when it
+  starts again. On iOS it is a window above the app's own on every scene in the foreground, which presents an alert
+  without actions (an app without scenes gets one on its window), takes the key window from the app and makes the text
+  field being edited give up the keyboard; the key goes back when the popup goes. Not in an app extension. With no
+  text of at least one character (both `null` or empty) iOS shows a dark veil in place of the alert, which UIKit does
+  not allow without text and without actions (see the US 25.2.5 entry). The option
+  `SquiddyOptions.showsBlockDialog` (`true` by default; `showsBlockDialog(Boolean)` in the Java builder;
+  `showsBlockDialog` in the Swift layer's `SquiddyOptions`) turns it off, for an app that shows the block in its own
+  screen: the gate is `Blocked` either way. `onConfigurationApplied` is called after the popup has handled the gate.
+  The iOS framework grows by about 345 KiB (5.9 to 6.3 MiB for the release slice of a device), most of it the
+  Objective-C metadata of Kotlin/Native's UIKit bindings, which the SDK avoided until now. **What to do:** nothing,
+  unless the app wants its own screen: then it sets `showsBlockDialog` to `false`.
+- **C library: ABI 1.2** (US 25.2.4), with no new function: the gate of the values has the kind `"blocked"` (its
+  `title` and `message` are `null` when the rule gives none), and the options accept `showsBlockDialog` (a boolean or
+  `null`). The ABI minor goes from 1 to 2: a program built against 1.1 runs on the new library, and one that sets the
+  option needs a library of 1.2 or higher. **What to do:** nothing; a program that reads the gate treats a kind it does
+  not know as the block it is.
+- **The wrappers: the gate `blocked`, the option `showsBlockDialog` and the targeted settings** (US 25.2.5)
+  in Flutter, React Native, React and .NET, and the conformance contract: `AppGate.kind` has the member `blocked`
+  (`AppGateKind.blocked`, `'blocked'`, `AppGateKind.Blocked`), with the `title` and `message` of the rule, `null` when
+  the rule gives none and empty when it gives an empty one, and the option `showsBlockDialog` is in the contract
+  (`SquiddyOptions.showsBlockDialog`, `ShowsBlockDialog` in .NET, a boolean; `null` or absent keeps the SDK's default,
+  `true`). The settings and the debug flag of the targeted rules are in `serverApi`, merged by the SDK. Flutter, React
+  Native and .NET on Android and iOS show the core's popup, and the option turns it off; on the web (the npm package,
+  Flutter on the web, React) there is no popup, and no option to set (Flutter's is not used there): the page draws its
+  own screen from the gate. On Android Flutter and React Native start the SDK with the Activity they are attached to
+  (the SDK holds it only until it stops), so the popup shows at once; .NET MAUI shows it on the Activities that start
+  after the SDK, so its guide has the app initialize in `MauiProgram`. The conformance kit has four new cases, `block`,
+  `block-texts`, `block-without-dialog` and `targeted-settings`, five new answers built from the SDK's own messages
+  (`recordings.json` records `origin: "built"` for them), and the step `expectConfig` can check `isDebugActive` and
+  `settings`; every runner runs them. **A block without texts, on iOS:** UIKit does not allow an alert without text
+  and without actions (`UIAlertController` asserts on one, and would abort the app at every start, since the block
+  comes back from the stored record), so with no text of at least one character the popup shows no alert: its window
+  stays above every other, with a dark veil like the dimming behind an alert, which stops every touch and the keyboard
+  as the alert does, with no text of the SDK; the gate is the same (`null` stays `null`, empty stays empty), and the
+  unblock removes the veil. With one text of at least one character the alert shows, and Android shows its dialog
+  either way. **What to do:** an app that matches the gate member by member adds the case `blocked` (see `Changed`).
+- **Commands: actions of the app that the configuration asks for, run once, with an outcome** (US 25.3.4):
+  the configuration published in Squiddy can carry commands (`commands`, and `device.commands` for a device that a
+  targeted rule takes): each is a name and parameters as JSON text, and the server never sends code. The app registers
+  the code of a name with `Squiddy.registerCommand(name, handler)` (`SquiddyCommandHandler`, a functional interface
+  that returns `SquiddyCommandResult.success(message)` or `failure(message)`; a handler that throws is a failure with
+  the exception's message), and `unregisterCommand(name)` takes it away. The next check declares the names registered
+  (`declared_commands`, as the app wrote them, in the order of the first registration), so the people who manage the
+  configuration see which devices run them. When an answer carries a command, the SDK runs it on a thread of its own,
+  one command at a time, in the order of the answer (the common ones, then the targeted ones): **a command runs once
+  for each id**. The id is a hash of the command's name, parameters and run, so equal commands share it and raising the
+  run in the dashboard (the button "Run again") gives a new one; the SDK writes the id down before it calls the
+  handler, so a command is not run again in a later check, after a restart, or because the same id comes in `commands`
+  and in `device.commands`, and an app closed while a handler runs does not run it twice. The outcome of each command
+  (`Executed`, `Failed` with the message, `NotImplemented` when no handler has the name, which is final, or `Disabled`)
+  goes to Squiddy in the next check (`command_outcomes`) and is not sent again once a check succeeded; a check that
+  fails keeps the outcomes for the next one. A check carries at most 500 outcomes, the first recorded, and the rest
+  follow, 500 at a time, in order; each message is cut to its first 256 characters (Unicode code points, never inside
+  a surrogate pair) in the request, and the callback receives the whole message. `Squiddy.setCommandsEnabled(Boolean)`
+  and `setCommandEnabled(name, Boolean)`, with the option `SquiddyOptions.commandsEnabled` (`true` by default;
+  `commandsEnabled(Boolean)` in the Java builder) for the start, make commands wait: a command that arrives while it is
+  off has the outcome `Disabled`, told once, and runs when it is turned on again. The SDK keeps the ids handled, what
+  waits and the outcomes not yet delivered in a file `<hash>.commands` beside the stored configuration. **Two limits:**
+  «once» holds for one instance with its commands file, and instances alive at once on the same file do not
+  coordinate (the tabs of one origin, the processes of one app), so a command may run once for each live instance
+  (on the web, once for each open tab), an instance may overwrite the handled ids and the pending outcomes of another,
+  and a pending outcome is lost if its instance closes before its successful check (a command that must not repeat is
+  written idempotent by the app); and a file that cannot be read counts as no file, with a line in the log, so the SDK
+  starts again from nothing and handles again the commands still served. The Swift layer, the C library, the npm package
+  and the wrappers have them too, in their own form (the next entry). `SquiddyCommandOutcomeKind` is a closed set
+  (`docs/COMPATIBILITY.md`). **What to do:** nothing; an app registers its handlers right after it creates the
+  instance, and keeps one instance per app and environment.
+- **Commands in the Swift layer, the C library, the npm package and the wrappers** (US 25.3.5): the same
+  four members and the option `commandsEnabled`, with the rules of the Kotlin ones (once for each id, one command at a
+  time, in the order of the answer, no time limit for a handler, at most 500 outcomes in a check and 256 characters
+  in a message, and the two limits of «once» that each README states in its own words), and the outcomes as the second
+  argument of `onConfigurationApplied`. **Swift:** `registerCommand(_:handler:)` with a closure
+  `(SquiddyCommand) throws -> SquiddyCommandResult` (an error it throws is a failure with its `localizedDescription`),
+  `unregisterCommand(_:)`, `setCommandsEnabled(_:)`, `setCommandEnabled(_:isEnabled:)` and
+  `SquiddyOptions.commandsEnabled`; `SquiddyCommand`, `SquiddyCommandResult`, `SquiddyCommandOutcome` and the enum
+  `SquiddyCommandOutcomeKind`. **C: ABI 1.3**, with six functions (`squiddy_init_with_command_callbacks`,
+  `squiddy_register_command`, `squiddy_unregister_command`, `squiddy_set_commands_enabled`,
+  `squiddy_set_command_enabled`, `squiddy_command_result_set`) and the option `commandsEnabled` of the options JSON: a
+  program built against 1.2 runs on the new library, and one that calls them needs a library of 1.3 or higher; the
+  JNI form has the same functions. **npm package:** `registerCommand(name, handler)`, whose handler gives
+  `{ isSuccess, message }` or a promise of it, `unregisterCommand`, `setCommandsEnabled`, `setCommandEnabled`, the
+  option `commandsEnabled` and the classes `SquiddyCommand` and `SquiddyCommandOutcome` and the interface
+  `SquiddyCommandResult`, in `squiddy/api/js/squiddy.d.mts`. **Flutter, React Native, React and .NET** (see their
+  CHANGELOGs): the same members in their language, a handler that may be asynchronous (a `Future`, a promise, a
+  `Task`) whose native wait has no time limit; the .NET package needs a C library of ABI 1.3, the one it carries. The
+  conformance kit has the commands: the option `commandsEnabled`, the steps `registerCommands`, `unregisterCommand`,
+  `setCommandsEnabled`, `setCommandEnabled` and `expectCommands`, `outcomes` in the `applied` events, `declaredCommands`
+  and `commandOutcomes` in the request log, and four cases (`commands`, `commands-disabled`, `commands-off-at-start`
+  and `commands-switches`) that every runner passes. **What to do:** nothing.
+
+### Changed
+
+- **`AppGate` has a new member, `Blocked`** (US 25.2.4 and US 25.2.5; before 1.0.0 a member of a closed set may come
+  in a MINOR, and the compatibility policy asks for the way here). Code that matches the gate member by member no
+  longer covers every case:
+  - Kotlin: an exhaustive `when` over `AppGate`, a statement or an expression, does not compile against 0.10.0 until
+    it names `is AppGate.Blocked`; compiled against 0.9.0 and run with 0.10.0, it throws `NoWhenBranchMatchedException`
+    when the gate is the block.
+  - Dart: a `switch` over `AppGateKind` without `blocked` does not compile (`non_exhaustive_switch_statement`).
+  - C#: a `switch` expression over `AppGateKind` without `Blocked` compiles with the warning CS8509, and throws
+    `SwitchExpressionException` when the gate is the block; a `switch` statement runs none of its cases.
+  - TypeScript, in React Native and React: `AppGateKind` has `'blocked'`, so a `switch` that ends with a `never`
+    check does not compile.
+  - Swift (`as?`), Java (`instanceof`), the npm package (`kind` is a `string`) and the C library (`kind` is
+    `"blocked"` from ABI 1.2): the block falls in the `default` or the last `else`.
+
+  A `default` that shows the app leaves a blocked device usable wherever the SDK shows no popup: on every platform but
+  Android and iOS, and on those too with `showsBlockDialog` set to `false`. **What to do:** add the case, which shows
+  the block the app wants with the rule's `title` and `message` (`null` when the rule gives none); or, on Android and
+  iOS, leave the SDK's popup and show nothing else. The SDK's own samples and wrappers handle it.
+- **The constructor of `SquiddyOptions` has three new last parameters**, `callbacks` (US 25.1.8), `showsBlockDialog`
+  (US 25.2.4) and `commandsEnabled` (US 25.3.4); before 1.0.0 a MINOR may break, and the compatibility policy asks for
+  the way here. Kotlin source compiles as it did, because the parameters have a default, and so does Java source,
+  because the builder has three new methods, `callbacks(...)`, `showsBlockDialog(...)` and `commandsEnabled(...)`. The
+  constructor's signature in the class files changes, though, so Kotlin code compiled against 0.9.0 and run with
+  0.10.0 fails with a `NoSuchMethodError`. **What to do:** recompile the Kotlin code that creates `SquiddyOptions`
+  against 0.10.0; the SDK's own wrappers (Flutter, React Native, .NET) are built against the same version and need
+  nothing.
+- **`SquiddyCallbacks.onConfigurationApplied` takes the outcomes of the commands** (US 25.3.4 and US 25.3.5): it is
+  `onConfigurationApplied(configuration, outcomes)` on every platform, where `outcomes` are what the SDK did with the
+  commands of that check (empty when there is none), with the whole message of each. The C library has it in
+  `squiddy_configuration_applied_with_outcomes`, which `squiddy_init_with_command_callbacks` (ABI 1.3) takes, while
+  `squiddy_configuration_applied` of `squiddy_init_with_callbacks` (ABI 1.1) keeps one JSON. The callbacks are new in
+  0.10.0, so no released API changes. **What to do:** nothing, coming from 0.9.0.
+- **The contract** `proto/squiddy/v1/config.proto` is the copy of the Squiddy commit `25d2317` on its `master` branch,
+  with the fields `squiddy_id`, `external_id`, `custom_attributes`, `push_token`, `declared_commands`,
+  `command_outcomes` and `sdk_version` of the request, and `device` (`DeviceDirectives`: the block, the settings, the
+  debug flag and the commands of the targeted rules) and `commands` of the response. The public API dump
+  (`squiddy/api`) and the Swift dump (`swift/api`) have the new members.
+- **The documentation of `close` says what becomes of a file operation under way** (US 25.4.2), in the KDoc of
+  `Squiddy.close`, the README («Threads»), the C header (`squiddy_close`, `squiddy_release`), the .NET `CloseAsync`,
+  `Dispose`, `DisposeAsync` and README, and `conformance/contract.json`; the behavior does not change. `close` returns
+  at once, without waiting for the disk. The updates, the commands and the push token each do their file work on their
+  own, so more than one operation may be under way; each goes on to its end, which may come just after, and then the
+  SDK starts no file operation of its own. The old text named one I/O thread and two files only, the installation id
+  and the configuration; the commands file and the push token's file are written too. **What to do:** code that
+  removes or moves the SDK's directory right after `close` or `Dispose` tries again for a moment, since Windows can
+  refuse it while a write holds a file, or does it later, at the next start for instance, since on every platform a
+  write still under way may create the directory again.
+
 ## [0.9.0] - 2026-12-01
 
 ### Added
@@ -393,6 +616,7 @@ The first version of the SDK: everything below is new.
   here that names the member, and a PATCH never does. Golden tests, in Kotlin and in Swift, list the members and fail
   on any change of them, so none goes out unannounced.
 
+[0.10.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.10.0
 [0.9.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.9.0
 [0.8.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.8.0
 [0.7.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.7.0

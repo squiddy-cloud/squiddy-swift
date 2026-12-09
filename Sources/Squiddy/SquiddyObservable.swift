@@ -12,13 +12,17 @@ extension Squiddy {
         SquiddyObservable(read: { self.__config }, register: { self.__observeConfig(onChange: $0) })
     }
 
-    /// Whether the app may be used, as the configuration of `config` says: `AppGate.None`, `AppGate.UpdateRequired`
-    /// or `AppGate.Maintenance`, with the title and message Squiddy localized for the app. **When an update is
-    /// required and a maintenance halts the app at once, the gate is `Maintenance`**; both notices stay readable in
-    /// `RemoteConfiguration.appUpdate` and `RemoteConfiguration.infoPoint`.
+    /// Whether the app may be used, as the configuration of `config` says: `AppGate.None`, `AppGate.UpdateRequired`,
+    /// `AppGate.Maintenance` or `AppGate.Blocked`, with the title and message Squiddy localized for the app (for
+    /// `Blocked`, the title and message of the rule that blocks the device, which are `nil` when the rule gives none,
+    /// and empty when the rule gives an empty one). **A blocked device is `Blocked` whatever else the configuration
+    /// says; when an update is required and a maintenance halts the app at once, the gate is `Maintenance`**; both
+    /// notices stay readable in `RemoteConfiguration.appUpdate` and `RemoteConfiguration.infoPoint`. A `switch` over
+    /// the gate names `Blocked` too.
     ///
     /// It holds the gate of the configuration the app uses, received from Squiddy or read from the device, also after
-    /// a failed update, and `None` while there is no configuration. It changes right after `config` does.
+    /// a failed update, and `None` while there is no configuration. It changes right after `config` does. On iOS the
+    /// SDK shows its own popup while the gate is `Blocked`, unless `SquiddyOptions.showsBlockDialog` is `false`.
     public var gate: SquiddyObservable<AppGate> {
         SquiddyObservable(read: { self.__gate }, register: { self.__observeGate(onChange: $0) })
     }

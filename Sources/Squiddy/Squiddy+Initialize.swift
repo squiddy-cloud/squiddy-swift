@@ -40,7 +40,17 @@ extension Squiddy {
                 entityId: options.entityId,
                 timeoutSeconds: options.timeout,
                 pushRefreshJitterSeconds: options.pushRefreshJitter,
-                logger: options.logger.map(kotlinLogger(of:))
+                logger: options.logger.map(kotlinLogger(of:)),
+                beforeCheck: options.callbacks?.beforeCheck.map(kotlinBeforeCheck(of:)),
+                onConfigurationReceived: options.callbacks?.onConfigurationReceived.map { received in
+                    { configuration in received(configuration, false) }
+                },
+                onConfigurationConfirmed: options.callbacks?.onConfigurationReceived.map { received in
+                    { configuration in received(configuration, true) }
+                },
+                onConfigurationApplied: options.callbacks?.onConfigurationApplied.map(kotlinApplied(of:)),
+                showsBlockDialog: options.showsBlockDialog,
+                commandsEnabled: options.commandsEnabled
             )
         } catch {
             throw SquiddyInitializationError(kotlinError: error)
@@ -87,5 +97,29 @@ public enum SquiddyInitializationError: Error, LocalizedError, Equatable {
 private func kotlinLogger(of logger: @escaping SquiddyLogger) -> (String, String, Error?) -> Void {
     return { levelName, message, cause in
         logger(SquiddyLogLevel(kotlinName: levelName), message, cause)
+    }
+}
+
+/// The closure for `beforeCheck` as the Kotlin code calls it. Swift cannot throw into Kotlin, so the closure returns
+/// what it got: the data of the device or `nil`, or, when the app's closure threw, the error as an `NSError`, which
+/// the Kotlin code throws as an exception of the callback and the SDK logs. The result is an `Any?` because the Kotlin
+/// signature names no Kotlin type, so that none reaches this layer (`ci/verify-swift-api.py`).
+private func kotlinBeforeCheck(of beforeCheck: @escaping () throws -> SquiddyDeviceData?) -> () -> Any? {
+    return {
+        do {
+            return try beforeCheck()
+        } catch {
+            return error as NSError
+        }
+    }
+}
+
+/// The closure for `onConfigurationApplied` as the Kotlin code calls it: the outcomes of the commands arrive as lists
+/// of strings (id, name, kind, and the message when there is one), which the layer reads as `SquiddyCommandOutcome`s.
+private func kotlinApplied(
+    of applied: @escaping (RemoteConfiguration, [SquiddyCommandOutcome]) -> Void
+) -> (RemoteConfiguration, [[String]]) -> Void {
+    return { configuration, fields in
+        applied(configuration, fields.compactMap(SquiddyCommandOutcome.init(kotlinFields:)))
     }
 }

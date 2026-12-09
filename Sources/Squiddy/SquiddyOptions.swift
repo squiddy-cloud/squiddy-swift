@@ -68,6 +68,23 @@ public struct SquiddyOptions {
     /// Receives the SDK's log; `nil` logs nothing.
     public var logger: SquiddyLogger?
 
+    /// The app's hooks into the checks: the data of the device before each one, and the configuration after each
+    /// successful one; `nil` for none. See `SquiddyCallbacks`.
+    public var callbacks: SquiddyCallbacks?
+
+    /// Whether the SDK shows its own popup, without buttons and above every screen of the app, while the device is
+    /// blocked by a targeted rule (`AppGate.Blocked`); `true` by default. Set it to `false` to show the block in the
+    /// app's own screen: the gate is `AppGate.Blocked` either way. The popup shows only the title and the message the
+    /// rule gives; the SDK has no text of its own. The popup becomes the key window and a text field that was being
+    /// edited gives up the keyboard, until the device is unblocked. It is not shown on tvOS and macOS, nor in an app
+    /// extension.
+    public var showsBlockDialog: Bool
+
+    /// Whether the SDK runs the commands of the configuration; `true` by default, because registering a handler with
+    /// `Squiddy.registerCommand(_:handler:)` is already the app's consent. `false` makes every command wait, with the
+    /// outcome `SquiddyCommandOutcomeKind.disabled`, until the app calls `Squiddy.setCommandsEnabled(_:)`.
+    public var commandsEnabled: Bool
+
     /// The timeout of a call when the app sets none: 10 seconds.
     public static var defaultTimeout: TimeInterval { Squiddy.companion.__defaultTimeout }
 
@@ -91,6 +108,9 @@ public struct SquiddyOptions {
     ///   - pushRefreshJitter: the longest random wait before the check a notification of Squiddy asks for, in seconds;
     ///     `defaultPushRefreshJitter` by default.
     ///   - logger: receives the SDK's log; none by default.
+    ///   - callbacks: the app's hooks into the checks; none by default.
+    ///   - showsBlockDialog: whether the SDK shows its popup of a blocked device; `true` by default.
+    ///   - commandsEnabled: whether the SDK runs the commands of the configuration; `true` by default.
     public init(
         host: String,
         apiKey: String,
@@ -103,7 +123,10 @@ public struct SquiddyOptions {
         entityId: String? = nil,
         timeout: TimeInterval = SquiddyOptions.defaultTimeout,
         pushRefreshJitter: TimeInterval = SquiddyOptions.defaultPushRefreshJitter,
-        logger: SquiddyLogger? = nil
+        logger: SquiddyLogger? = nil,
+        callbacks: SquiddyCallbacks? = nil,
+        showsBlockDialog: Bool = true,
+        commandsEnabled: Bool = true
     ) {
         self.host = host
         self.apiKey = apiKey
@@ -117,6 +140,9 @@ public struct SquiddyOptions {
         self.timeout = timeout
         self.pushRefreshJitter = pushRefreshJitter
         self.logger = logger
+        self.callbacks = callbacks
+        self.showsBlockDialog = showsBlockDialog
+        self.commandsEnabled = commandsEnabled
     }
 }
 
