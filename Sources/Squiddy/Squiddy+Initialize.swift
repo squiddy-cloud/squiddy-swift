@@ -49,8 +49,11 @@ extension Squiddy {
                     { configuration in received(configuration, true) }
                 },
                 onConfigurationApplied: options.callbacks?.onConfigurationApplied.map(kotlinApplied(of:)),
+                onServerUnreachable: options.callbacks?.onServerUnreachable.map(kotlinUnreachable(of:)),
                 showsBlockDialog: options.showsBlockDialog,
-                commandsEnabled: options.commandsEnabled
+                commandsEnabled: options.commandsEnabled,
+                collectDeviceInfo: options.collectDeviceInfo,
+                collectLocation: options.collectLocation
             )
         } catch {
             throw SquiddyInitializationError(kotlinError: error)
@@ -121,5 +124,15 @@ private func kotlinApplied(
 ) -> (RemoteConfiguration, [[String]]) -> Void {
     return { configuration, fields in
         applied(configuration, fields.compactMap(SquiddyCommandOutcome.init(kotlinFields:)))
+    }
+}
+
+/// The closure for `onServerUnreachable` as the Kotlin code calls it: the failures in a row arrive as an `NSNumber`,
+/// which the layer reads as an `Int`. The error is already a Swift `Error` of its own type (`SquiddyErrors.swift`).
+private func kotlinUnreachable(
+    of unreachable: @escaping (SquiddyError, Int) -> Void
+) -> (SquiddyError, NSNumber) -> Void {
+    return { error, consecutiveFailures in
+        unreachable(error, consecutiveFailures.intValue)
     }
 }

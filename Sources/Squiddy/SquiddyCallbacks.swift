@@ -15,9 +15,10 @@ import SquiddyCore
 ///
 /// **Threads.** The SDK calls the closures from threads of its own, never from the thread that initialized it and never
 /// from two threads at once for the same closure. `beforeCheck` is awaited by the check, for at most one second; the
-/// two notifications are delivered in order on another thread and are not awaited by anything, so a slow one delays
-/// only the later notifications. A closure that throws, or `beforeCheck` that takes too long, is logged and the SDK
-/// goes on. Hand what a closure receives to the main thread before you touch the interface.
+/// notifications (`onConfigurationReceived`, `onConfigurationApplied` and `onServerUnreachable`) are delivered in order
+/// on another thread and are not awaited by anything, so a slow one delays only the later notifications. A closure that
+/// throws, or `beforeCheck` that takes too long, is logged and the SDK goes on. Hand what a closure receives to the
+/// main thread before you touch the interface.
 ///
 /// **What a closure must not do.** Keep them quick, and do not call `Squiddy.close()` from `beforeCheck`. They have no
 /// veto: nothing they return stops a check or changes the configuration.
@@ -53,20 +54,39 @@ public struct SquiddyCallbacks {
     public var onConfigurationApplied:
         ((_ configuration: RemoteConfiguration, _ outcomes: [SquiddyCommandOutcome]) -> Void)?
 
+    /// Called when a check ends because Squiddy did not answer or is faulty: the attempt failed with
+    /// `SquiddyError.Network`, `SquiddyError.Timeout` or `SquiddyError.ServerError`. It is called once for each failed
+    /// attempt, a retry of the backoff included, so a server that stays down calls it again at every retry. Any other
+    /// error (`Unauthenticated`, `AppNotPublished`, `InvalidRequest`, `IncompleteConfiguration`, `TenantSuspended`,
+    /// `RateLimited`, `MalformedResponse`) is a problem of the app's setup or of the answer, not of the server's reach,
+    /// and calls nothing. It is never called after `Squiddy.close()`.
+    ///
+    /// The notifications arrive in order: `onConfigurationApplied` of a check that succeeded comes before
+    /// `onServerUnreachable` of the next one that failed. The closure runs when the attempt ends, so `config` may not
+    /// be `SquiddyState.Failed` yet: read the error in the argument.
+    ///
+    /// The closure receives the error, a Swift `Error` of the type that tells what happened, and
+    /// `consecutiveFailures`: how many attempts have failed since the last success, of any error and this one
+    /// included (1 for the first failure after a success, or after the start).
+    public var onServerUnreachable: ((_ error: SquiddyError, _ consecutiveFailures: Int) -> Void)?
+
     /// Collects the closures; none by default.
     ///
     /// - Parameters:
     ///   - beforeCheck: the data of the device before each check.
     ///   - onConfigurationReceived: each successful answer of Squiddy.
     ///   - onConfigurationApplied: each answer once the SDK has applied it.
+    ///   - onServerUnreachable: each check that failed because Squiddy could not be reached or is faulty.
     public init(
         beforeCheck: (() throws -> SquiddyDeviceData?)? = nil,
         onConfigurationReceived: ((_ configuration: RemoteConfiguration, _ notModified: Bool) -> Void)? = nil,
         onConfigurationApplied:
-            ((_ configuration: RemoteConfiguration, _ outcomes: [SquiddyCommandOutcome]) -> Void)? = nil
+            ((_ configuration: RemoteConfiguration, _ outcomes: [SquiddyCommandOutcome]) -> Void)? = nil,
+        onServerUnreachable: ((_ error: SquiddyError, _ consecutiveFailures: Int) -> Void)? = nil
     ) {
         self.beforeCheck = beforeCheck
         self.onConfigurationReceived = onConfigurationReceived
         self.onConfigurationApplied = onConfigurationApplied
+        self.onServerUnreachable = onServerUnreachable
     }
 }

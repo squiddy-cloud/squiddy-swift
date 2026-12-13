@@ -10,7 +10,146 @@ API lands together with its dump (`squiddy/api`, `swift/api`), and its entry say
 
 ## [Unreleased]
 
-## [0.10.0] - 2026-12-08
+## [0.11.0] - 2026-12-13
+
+### Added
+
+- **`SquiddyCallbacks.onServerUnreachable(error, consecutiveFailures)`** (US 26.6.1), a fourth callback with a default:
+  the SDK calls it once for each check that fails with `SquiddyError.Network`, `SquiddyError.Timeout` or
+  `SquiddyError.ServerError`, the automatic retries of the backoff included, so an app can react when Squiddy does not
+  answer or is broken without watching `config`. A failure of any other kind (`Unauthenticated`, `AppNotPublished`,
+  `InvalidRequest`, `IncompleteConfiguration`, `TenantSuspended`, `RateLimited`, `MalformedResponse`) calls nothing.
+  `consecutiveFailures` counts the attempts that failed in a row since the last success (or the start), of any error,
+  the one that ends now included: 1 for the first failure after a success. It is delivered in order with the two
+  notifications, on the thread of the notifications, and may run before `config` is `Failed`; a call that throws is
+  logged. `close()` stops the call for a check under way. An app that does not override it behaves as in 0.10.0. The
+  Swift layer has the closure `onServerUnreachable: (SquiddyError, Int) -> Void`; the C library, ABI 1.4, has
+  `squiddy_init_with_failure_callback` and the function type
+  `squiddy_server_unreachable(error_json, consecutive_failures, user_data)`, and a program built with ABI 1.3 runs on
+  it as before; the npm package, Flutter, React Native, React and .NET have the function in their
+  own form, with the error type each already uses for a failed `config`. The API dumps (`squiddy/api`,
+  `swift/api`), the JNI form of the C API and `conformance/contract.json`, with a new case, `server-unreachable`, change
+  with it. **What to do:** nothing; an app that wants to hear of the failures implements the callback.
+- **`device_info` in every check, and the option `SquiddyOptions.collectDeviceInfo`** (US 26.6.7): the SDK now sends the
+  data of the device as field 21 of the request, a flat JSON object that Squiddy keeps in the device's row of the
+  registry, apart from `custom_attributes`. It is **on by default**: an app that updates the SDK sends it with no code
+  of its own, so **its privacy label on the App Store and its «Data safety» form on Google Play must say so**. This
+  entry gives the object the one field `osName` (`Android`, `iOS`, `tvOS`, `macOS`, `Linux`, `Windows`; on the JVM the
+  system it runs on, left out for one that is not macOS, Windows or Linux); an iPad is `iPadOS` from the Apple readers
+  below, and the web (a page, Node.js) gives no field in this entry, so it sends none until the desktop and web entry. The readers of each platform add their fields
+  in the entries that follow, Android's first. `collectDeviceInfo = false` sends none and reads none; the Java
+  builder has `collectDeviceInfo(boolean)`, the Swift layer `SquiddyOptions.collectDeviceInfo`, the C library the key
+  `collectDeviceInfo` of the options JSON (ABI 1.4: a boolean or null, anything else is refused, as for the other
+  options), and the npm package, Flutter, React Native and .NET the option in their own form (`CollectDeviceInfo` in
+  .NET). The data are read together with `beforeCheck`, at each check, for one second at most: a field not read in time,
+  or one whose reading throws, is left out (never `null`) and the check goes on with the others, with a log line that
+  names the field and never a value; a check with no field sends no `device_info` (never `{}`); a text over 512
+  characters is cut to its first 512. The values are never written to the log or to `SquiddyOptions.toString()`. The
+  contract copy (`proto/`, from Squiddy `dev`), the API dumps, `conformance/contract.json` and its two new cases,
+  `device-info-by-default` and `device-info-off`, and the request log of the fake Squiddy (`deviceInfoNames`) change
+  with it. **What to do:** to keep sending nothing, set `collectDeviceInfo` to `false`; otherwise update the privacy
+  declarations of the app.
+
+- **The data of an Android device** (US 26.6.8): on Android the `device_info` of every check now has the fields of the
+  groups A to H of the Catalogo that Android gives, read from the application context on the SDK's I/O threads: the
+  system and its version, the model and what kind of device it is (`phone`, `tablet`, `tv`, `watch`), the screen, the
+  language and region, the app's build and installer, the settings of accessibility, the connection, the battery, the
+  free disk and memory and the heat (the list is in the README, "The data of the device"). A field Android does not
+  give, or gives blank, is left out; `measurementSystem` (API 28), `thermalState` (API 29) and `isBoldTextOn` (API 31)
+  are read only from their level. **New permission: the SDK's manifest now declares `ACCESS_NETWORK_STATE`**, besides
+  `INTERNET`, and it reaches the manifest of every app that integrates the SDK, Flutter, React Native and .NET apps on
+  Android included (a normal permission, granted at install). It tells `networkType`, `isMetered` and `isVpn`. An app
+  that does not want it adds `<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"
+  tools:node="remove" />` to its own manifest: the SDK then leaves the six fields of the network group (`networkType`,
+  `carrierName`, `carrierCountry`, `isRoaming`, `isVpn`, `isMetered`) out and goes on with the others, with no
+  call to Android about the network. `:r8-check` now expects the two permissions. **What to do:** to send nothing of the
+  device set `collectDeviceInfo` to `false`; to keep the data, update the privacy declarations of the app (the «Data
+  safety» form of Google Play), which must now list what the SDK reads: the model and the system, the screen, the
+  language, the installer of the app, the kind of connection, the battery level and the free space; to drop the network
+  fields, remove `ACCESS_NETWORK_STATE` as above.
+
+- **The data of an Apple device** (US 26.6.9): on iOS, iPadOS, tvOS and macOS the `device_info` of every check now has
+  the fields of the groups A to H of the Catalogo that each of them gives (the list is in the README, "The data of the
+  device"): the system, the model, the screen, the language and region, the app's build and install source, the
+  settings of accessibility, the connection, the battery, the free memory and the heat, and on a Mac the disk. An iPad
+  is now `iPadOS` and `tablet`. A field the system does not give, or gives blank, is left out; the screen, the
+  appearance, the text size and the battery are read on the main thread, after the other fields, and are left out of
+  a check whose reading the busy main thread holds up for the whole second. `screenPpi` comes from a table of the
+  iPhone, iPad and iPod models of the SDK's, and `screenDiagonalInches` from it; a model the table lacks leaves both
+  out. `installSource` is `development` in a simulator and for a build with a provisioning profile, `appStore` or
+  `testFlight` by the receipt otherwise, and left out for a build that has none of them (a Mac app with a Developer
+  ID). `networkType` and `isMetered` come from `NWPathMonitor`, which lives only for the reading. iOS, iPadOS and tvOS
+  never call the disk-space APIs: they have no `storageTotalMb` or `storageFreeMb`, and a manifest needs no entry for
+  them; a Mac reads the volume of the home. **Nothing new is asked of the user or of the app**: no permission, no
+  entitlement and no usage description. **The frameworks link new system frameworks** (`Network.framework` on all
+  three platforms, UIKit on tvOS, AppKit, CoreGraphics and IOKit on macOS), which the XCFramework, the Kotlin
+  targets and the macOS C library (`libsquiddy.dylib`) record themselves; the binaries grow by about 235 KiB (iOS),
+  385 KiB (tvOS) and 423 KiB (macOS) a slice. An app that links the C library's static library for iOS itself adds
+  `Network` to its frameworks (the .NET package does). **Privacy manifests:** the plugin of Flutter and the module of
+  React Native now declare `NSPrivacyCollectedDataTypeOtherDiagnosticData` (linked to the user, for the app's
+  functionality, not for tracking) in their `PrivacyInfo.xcprivacy`; the Swift package and the .NET package have
+  none. **What to do:** an app that uses the Swift package or the .NET package declares the same entry in its own
+  privacy manifest and in its privacy label on the App Store; to send nothing of the device set `collectDeviceInfo`
+  to `false`.
+
+- **The data of a JVM, Linux, Windows, browser and Node.js program** (US 26.6.10): the `device_info` of every check now
+  has the fields of the Catalogo that these platforms give (the list is in the README, "The data of the device"). The
+  JVM, native Linux, native Windows and Node.js give the system and its version, the kind of device (`desktop`, and
+  `server` for Node.js), the processor, the memory, the disk of the SDK's folder, the language and region and the free
+  memory and disk; the JVM adds the screen when the program has made a window, native Linux and Node.js the
+  kernel's release, native Windows the build. A page in a browser (Kotlin/JS and Kotlin/Wasm) gives the groups A to I
+  of the column B that its browser tells: the platform, the processors, the screen and the viewport, the language,
+  the time zone, the settings of the user (dark mode, reduced motion), the connection, the battery (read last, so a
+  browser that never answers costs only the two battery fields), and its own description, with the brand of the
+  browser from `navigator.userAgentData`. The browsers that lack a member leave its field out: Firefox and Safari have
+  no `userAgentData`, so no `osName`, `browserName` or `browserVersion`, and only Chromium has `deviceMemory`,
+  `connection` and the battery. The npm package finds out at `initialize` whether it runs in a page or in Node.js, and
+  gives each its own fields. On Linux, and on Node.js on Linux, `osVersion` is the `VERSION_ID` of `/etc/os-release`
+  and is left out where the file or the line is missing (a rolling distribution); Node.js on macOS has no
+  `osVersion`, only the Darwin release in `kernelVersion`; on Windows, native or in Node.js, `osVersion` is the
+  two first numbers (`10.0`), and the build is in `osBuild` (native) or `kernelVersion` (Node.js). **On native
+  Windows `timeZone` is left out**, because Windows gives its own zone names, not the IANA ones, and
+  `utcOffsetMinutes` stays. The disk fields are those of the volume of
+  the SDK's folder (the nearest folder above it that exists), and none for Node.js with its files in memory. **Nothing
+  new is asked of the app**: no permission and no dependency. **The SDK never starts AWT on the JVM**: starting it
+  would show the process in the Dock and in Cmd-Tab on a Mac. It reads the four screen fields only from a program that
+  has made an AWT or Swing window, after every other field, and leaves them out of any other (a server, a command line
+  tool, `-Djava.awt.headless=true`, or a program that uses AWT only for a tray icon, the clipboard or JavaFX); there is
+  nothing to set. The internal `platformDeviceInfoReaders` takes the
+  SDK's folder as a parameter, and the Node.js `fs` declaration gains `statfsSync`; no public API changes. **What to
+  do:** nothing; to send nothing of the device set `collectDeviceInfo` to `false`.
+
+- **The last known position of the device, and the option `SquiddyOptions.collectLocation`** (US 26.6.11): the
+  `device_info` of every check now has `latitude`, `longitude`, `accuracyMeters` and `locatedAt` (when the position was
+  taken, RFC 3339 in UTC) where the platform has a position and **the app already has the permission to read it**. The
+  four fields go together or not at all, and the SDK never asks for anything: it requests no permission, starts no
+  detection and shows nothing to the user. **Android:** the newest last known position
+  (`LocationManager.getLastKnownLocation`, no Google Play Services) among the providers that are on: either permission
+  is enough (with `ACCESS_COARSE_LOCATION` alone, from Android 11 every provider answers with the exact value
+  obfuscated by Android; before it, only `network` and `fused` are read).
+  **The SDK's manifest still declares no location permission** (a test and `:r8-check` hold it): an app that wants the
+  position declares one itself and asks its user. **iOS, iPadOS, tvOS and macOS:** `CLLocationManager.location`, read
+  only while the authorization is «when in use» or «always»; the SDK never calls `requestWhenInUseAuthorization`,
+  `requestAlwaysAuthorization`, `requestLocation` or `startUpdatingLocation`. **Browser:** the position the browser has
+  in its cache, `getCurrentPosition` with `maximumAge: Infinity` and `timeout: 0`, called only when the Permissions API
+  says that `geolocation` is `granted`; in `prompt`, in `denied`, or without the Permissions API the SDK does not call
+  it, so no prompt appears. The JVM, native Linux and Windows, and Node.js have no position. A read that throws, a
+  provider with no position and a position with no accuracy leave the four fields out, and the other data go on.
+  `collectLocation = false` sends none of the four (the Java builder has `collectLocation(boolean)`, the Swift layer
+  `SquiddyOptions.collectLocation`, the C library the key `collectLocation` of the options JSON, ABI 1.4: a boolean or
+  null, anything else is refused, and the npm package, Flutter, React Native and .NET the option in their own form,
+  `CollectLocation` in .NET); `collectDeviceInfo = false` sends no data of the device at all, the position included,
+  whatever `collectLocation` says. **Apple privacy:** the SDK now references CoreLocation (the XCFramework, the macOS
+  dylib and the Swift package link it; the .NET package names it in its native reference for iOS), and the two privacy
+  manifests of Flutter and React Native declare `NSPrivacyCollectedDataTypePreciseLocation`, linked to the user, for the
+  app's functionality and not for tracking. The reference to CoreLocation stays in the binary whatever `collectLocation`
+  says. The API dumps (`squiddy/api`, `swift/api`), the documentation of the C header and `conformance/contract.json`
+  change with it. **What to do:** to send no position set `collectLocation` to `false`; an app that sends it declares precise
+  location in its App Store privacy label (in its own manifest, with the Swift or .NET package) and in the «Data safety»
+  form of Google Play; an app that has no location purpose string (`NSLocationWhenInUseUsageDescription`) can set
+  `collectLocation` to `false`, which stops the reading but not the reference to CoreLocation in the binary.
+
+## [0.10.0] - 2026-12-09
 
 ### Added
 
@@ -182,6 +321,11 @@ API lands together with its dump (`squiddy/api`, `swift/api`), and its entry say
   `setCommandsEnabled`, `setCommandEnabled` and `expectCommands`, `outcomes` in the `applied` events, `declaredCommands`
   and `commandOutcomes` in the request log, and four cases (`commands`, `commands-disabled`, `commands-off-at-start`
   and `commands-switches`) that every runner passes. **What to do:** nothing.
+- **`SquiddyCallbacks.onConfigurationApplied` takes the outcomes of the commands** (US 25.3.4 and US 25.3.5): it is
+  `onConfigurationApplied(configuration, outcomes)` on every platform, where `outcomes` are what the SDK did with the
+  commands of that check (empty when there is none), with the whole message of each. The C library has it in
+  `squiddy_configuration_applied_with_outcomes`, which `squiddy_init_with_command_callbacks` (ABI 1.3) takes, while
+  `squiddy_configuration_applied` of `squiddy_init_with_callbacks` (ABI 1.1) keeps one JSON. **What to do:** nothing.
 
 ### Changed
 
@@ -211,12 +355,6 @@ API lands together with its dump (`squiddy/api`, `swift/api`), and its entry say
   0.10.0 fails with a `NoSuchMethodError`. **What to do:** recompile the Kotlin code that creates `SquiddyOptions`
   against 0.10.0; the SDK's own wrappers (Flutter, React Native, .NET) are built against the same version and need
   nothing.
-- **`SquiddyCallbacks.onConfigurationApplied` takes the outcomes of the commands** (US 25.3.4 and US 25.3.5): it is
-  `onConfigurationApplied(configuration, outcomes)` on every platform, where `outcomes` are what the SDK did with the
-  commands of that check (empty when there is none), with the whole message of each. The C library has it in
-  `squiddy_configuration_applied_with_outcomes`, which `squiddy_init_with_command_callbacks` (ABI 1.3) takes, while
-  `squiddy_configuration_applied` of `squiddy_init_with_callbacks` (ABI 1.1) keeps one JSON. The callbacks are new in
-  0.10.0, so no released API changes. **What to do:** nothing, coming from 0.9.0.
 - **The contract** `proto/squiddy/v1/config.proto` is the copy of the Squiddy commit `25d2317` on its `master` branch,
   with the fields `squiddy_id`, `external_id`, `custom_attributes`, `push_token`, `declared_commands`,
   `command_outcomes` and `sdk_version` of the request, and `device` (`DeviceDirectives`: the block, the settings, the
@@ -616,6 +754,7 @@ The first version of the SDK: everything below is new.
   here that names the member, and a PATCH never does. Golden tests, in Kotlin and in Swift, list the members and fail
   on any change of them, so none goes out unannounced.
 
+[0.11.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.11.0
 [0.10.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.10.0
 [0.9.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.9.0
 [0.8.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.8.0

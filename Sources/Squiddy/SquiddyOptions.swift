@@ -85,6 +85,23 @@ public struct SquiddyOptions {
     /// outcome `SquiddyCommandOutcomeKind.disabled`, until the app calls `Squiddy.setCommandsEnabled(_:)`.
     public var commandsEnabled: Bool
 
+    /// Whether the SDK collects the data of the device and sends them with every check; `true` by default: the system
+    /// and its version, and what the platform gives of the model, the screen and the language, as the Catalogo of the
+    /// guide lists them. Squiddy keeps them in the device's row, where an administrator reads them and rules can target
+    /// them. They are never written in the log. `false` sends none.
+    public var collectDeviceInfo: Bool
+
+    /// Whether the SDK sends the last known position of the device, with the data of the device; `true` by default.
+    /// The position is `latitude`, `longitude`, `accuracyMeters` and `locatedAt`, which go together or not at all, and
+    /// the SDK reads it only when the app is already authorized to use the location, «when in use» or «always»: it
+    /// never asks for the authorization and never starts a detection. `false` sends none of the four. It changes
+    /// nothing while `collectDeviceInfo` is `false`, which sends no data of the device at all.
+    ///
+    /// The SDK references CoreLocation to read the position, and the reference stays in the app's binary whatever this
+    /// says: an app that sends the position declares precise location in its privacy manifest and label, and one
+    /// without a location purpose string (`NSLocationWhenInUseUsageDescription`) can turn this off.
+    public var collectLocation: Bool
+
     /// The timeout of a call when the app sets none: 10 seconds.
     public static var defaultTimeout: TimeInterval { Squiddy.companion.__defaultTimeout }
 
@@ -111,6 +128,10 @@ public struct SquiddyOptions {
     ///   - callbacks: the app's hooks into the checks; none by default.
     ///   - showsBlockDialog: whether the SDK shows its popup of a blocked device; `true` by default.
     ///   - commandsEnabled: whether the SDK runs the commands of the configuration; `true` by default.
+    ///   - collectDeviceInfo: whether the SDK collects the data of the device and sends them with every check; `true`
+    ///     by default.
+    ///   - collectLocation: whether the SDK also sends the last known position, where the app is already authorized to
+    ///     read it; `true` by default.
     public init(
         host: String,
         apiKey: String,
@@ -126,7 +147,9 @@ public struct SquiddyOptions {
         logger: SquiddyLogger? = nil,
         callbacks: SquiddyCallbacks? = nil,
         showsBlockDialog: Bool = true,
-        commandsEnabled: Bool = true
+        commandsEnabled: Bool = true,
+        collectDeviceInfo: Bool = true,
+        collectLocation: Bool = true
     ) {
         self.host = host
         self.apiKey = apiKey
@@ -143,6 +166,8 @@ public struct SquiddyOptions {
         self.callbacks = callbacks
         self.showsBlockDialog = showsBlockDialog
         self.commandsEnabled = commandsEnabled
+        self.collectDeviceInfo = collectDeviceInfo
+        self.collectLocation = collectLocation
     }
 }
 
