@@ -10,6 +10,45 @@ API lands together with its dump (`squiddy/api`, `swift/api`), and its entry say
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-28
+
+### Added
+
+- **The SDK sends Squiddy its own diagnostics** (US 29.5.1 to 29.5.5): its errors and warnings and, from one instance
+  in ten, how long its work takes, with a call of their own, `ReportDiagnostics`. It is **on by default**: an app that
+  updates the SDK sends them with no code of its own, with or without a `logger`, once an answer of Squiddy says they
+  are on, and they go to the logs of your Squiddy server. An event carries its code, severity, time and attributes and,
+  for some codes, the type of the exception and its stack, which may name classes and methods of your app; never the
+  text of a line, the message of an exception, `external_id`, the custom attributes or the push token. The errors are
+  also saved on the device until they are sent, so `close()` now promises no file operation of the SDK once it has
+  returned except saving an error that happens afterwards. The contract copy (`proto/squiddy/v1/diagnostics.proto`)
+  and the catalogue of the codes (`docs/diagnostics-events.json`) come with it. See the README, «Diagnostics», for
+  everything that is sent. **What to do:** declare the data in the store listings of the app. On the App Store: Crash
+  Data, Performance Data, Other Diagnostic Data and, for the id of the installation, Device ID (see «Changed»), linked
+  to the user, not used for tracking, for App Functionality (the Flutter plugin and the React Native module declare them
+  in their privacy manifests; the Swift package, the .NET package, a Kotlin Multiplatform app and a C program need them
+  in the app's own). On Google Play: Crash logs, Diagnostics and, under Device or other IDs, the id of the installation.
+  `collectDeviceInfo = false` does not turn the diagnostics off: an app that set it to declare nothing declares them
+  now, or turns off **Send diagnostics to Squiddy** in Squiddy's dashboard (page **SDK**, section **SDK diagnostics**)
+  and keeps it off.
+
+### Changed
+
+- **Every line of the SDK's log starts with its code** (US 29.5.1), in brackets: `[<code>]`, such as
+  `[sdk.check.failed]`. The codes are listed in `docs/diagnostics-events.json`. A check that fails now has a line of
+  its own, `sdk.check.failed` at `WARNING`, each time, also without a network. **What to do:** to recognize a line,
+  match its code and not the start of its text.
+- **A listener that throws no longer reaches the app's uncaught exception handler** (US 29.5.5): one added with
+  `addConfigListener`, `addGateListener` or `addStringsListener`. Its observation ends, as the documentation already
+  said, and the SDK reports `sdk.fatal` to its logger and, while the diagnostics are on, to Squiddy. So an app on
+  Android no longer crashes on it, and the app's crash reporting no longer sees it. **What to do:** catch the
+  exceptions inside the listener and report them to your own tool.
+- **The privacy manifests declare the id of the installation**: those of the Flutter plugin and of the React Native
+  module now have the entry `NSPrivacyCollectedDataTypeDeviceID`, linked to the user, for the app's functionality and
+  not for tracking. What a check sends does not change: each one already sent that random id. **What to do:** add
+  **Device ID** to the privacy label of the app on the App Store, with the diagnostics on or off; an app that uses the
+  Swift package, the .NET package, Kotlin Multiplatform or the C library adds the entry to its own manifest too.
+
 ## [0.11.0] - 2026-12-13
 
 ### Added
@@ -754,6 +793,7 @@ The first version of the SDK: everything below is new.
   here that names the member, and a PATCH never does. Golden tests, in Kotlin and in Swift, list the members and fail
   on any change of them, so none goes out unannounced.
 
+[0.12.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.12.0
 [0.11.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.11.0
 [0.10.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.10.0
 [0.9.0]: https://central.sonatype.com/artifact/cloud.squiddy/squiddy/0.9.0

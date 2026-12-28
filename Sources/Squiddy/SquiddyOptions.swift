@@ -182,16 +182,19 @@ public typealias SquiddyLogger = (_ level: SquiddyLogLevel, _ message: String, _
 /// A closed set: a `switch` over it can name every case without a `default`, and from 1.0.0 a new case comes only in a
 /// new major version (docs/COMPATIBILITY.md, «Closed sets»).
 public enum SquiddyLogLevel: String, CaseIterable {
-    /// The description of each call to Squiddy: the request line and headers, then the response status and headers.
-    /// The API key is always replaced by a placeholder. A line per header, so meant for development only.
+    /// The description of each check's call to Squiddy: the request line and headers, then the response status and
+    /// headers. The API key is always replaced by a placeholder. A line per header, so meant for development only.
+    /// Also a line for each notification handled, one for an upload of the SDK's diagnostics that failed and, on the
+    /// one instance in ten that measures its performance, how long its work took.
     case debug
 
     /// A problem the SDK recovered from, which the app may want to know about: a stored configuration it could not
-    /// read or save, an installation id it had to replace, the updates stopped by an unexpected failure.
+    /// read or save, an installation id it had to replace, a check that failed, the updates stopped by an unexpected
+    /// failure.
     case warning
 
     /// The level the Kotlin code names. It names each of its levels with the raw value of one of these, so the
-    /// fallback to `warning`, the level of every line that is not a call's description, is never taken.
+    /// fallback to `warning` is never taken.
     init(kotlinName: String) {
         self = SquiddyLogLevel(rawValue: kotlinName) ?? .warning
     }
